@@ -695,6 +695,34 @@ describe('a workspace’s opening, its services in their own words', () => {
   })
 })
 
+describe('History › contacts on documents', () => {
+  const written = registerOnly([
+    ev('c3', '2026-10-03T10:03:00Z', 'sub:L', 'contactsChanged', { cleared: false }, 'm1'),
+    ev('c2', '2026-10-03T10:02:00Z', 'sub:L', 'contactsChanged', { cleared: true }, 'm2'),
+    ev('c1', '2026-10-03T10:01:00Z', 'sub:L', 'contactsChanged', { cleared: false }, 'm2'),
+  ])
+
+  it('says contacts changed and cleared about a person, and a person’s own as their own', async () => {
+    stub(written)
+    const { wrapper } = await render()
+    const out = lines(wrapper)
+    expect(out).toHaveLength(3)
+    expect(out[0]).toContain('Laura Zariņa changed their own contacts on documents')
+    expect(out[1]).toContain('Laura Zariņa cleared the contacts on documents of Jānis Ozols')
+    expect(out[2]).toContain('Laura Zariņa changed the contacts on documents of Jānis Ozols')
+    expect(out.join(' ')).not.toContain('has no words for yet')
+  })
+
+  it('says them in Latvian', async () => {
+    stub(written)
+    const { wrapper } = await render({ locale: 'lv' })
+    const out = lines(wrapper)
+    expect(out[0]).toContain('Laura Zariņa mainīja savus kontaktus dokumentos')
+    expect(out[1]).toContain('notīrīja kontaktus dokumentos: Jānis Ozols')
+    expect(out[2]).toContain('mainīja kontaktus dokumentos: Jānis Ozols')
+  })
+})
+
 describe('History › notes on people', () => {
   const written = registerOnly([
     ev('n2', '2026-10-03T10:02:00Z', 'sub:L', 'noteChanged', { cleared: true }, 'm2'),

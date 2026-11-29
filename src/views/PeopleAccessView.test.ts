@@ -15,7 +15,7 @@ import type { AdminOptions, RoleSetting } from '../options'
 import { configbyteScreens } from '../plugin'
 import { adminRoutes } from '../routes'
 import { usePeople } from '../stores/people'
-import { useAdminSession } from '../stores/session'
+import { useAdminSession, type Identity } from '../stores/session'
 import PeopleAccessView from './PeopleAccessView.vue'
 
 type Reply = { status: number; body: unknown }
@@ -212,7 +212,12 @@ function hostOptions(setting: RoleSetting[] = []): AdminOptions {
   }
 }
 
-async function render(input: { url?: string; locale?: string; options?: AdminOptions; pinia?: ReturnType<typeof createPinia>; tenant?: string } = {}) {
+/** A company one of whose products prints contacts, as the sign-in answer says it. */
+const PRINTING = { name: 'Kalns', entitlements: [{ service: 'orders', feature: '' }], printsContacts: true }
+
+async function render(
+  input: { url?: string; locale?: string; options?: AdminOptions; pinia?: ReturnType<typeof createPinia>; tenant?: string; workspace?: Identity['workspace'] } = {},
+) {
   const pinia = input.pinia ?? createPinia()
   setActivePinia(pinia)
   const session = useAdminSession()
@@ -222,6 +227,7 @@ async function render(input: { url?: string; locale?: string; options?: AdminOpt
     loginMethod: 'an ID card',
     loa: 'high',
     tenant: input.tenant ?? 'W-1',
+    workspace: 'workspace' in input ? input.workspace : PRINTING,
     sections: held,
     presentation: { displayName: 'Kalns', locale: 'en', personLocale: null, deploymentLocale: 'en' },
   }
@@ -1483,6 +1489,19 @@ describe('People & access › how people sign in, and what is noted about them',
       expect(saveButton(wrapper).attributes('disabled')).toBeDefined()
     })
 
+    it.each([
+      ['no product of it prints them', { name: 'Kalns', entitlements: [], printsContacts: false }],
+      ['the coordinator does not say', { name: 'Kalns', entitlements: [] }],
+      ['the company could not be read', null],
+      ['the answer holds no company', undefined],
+    ])('has no contacts block where %s, and the note stays', async (_why, workspace) => {
+      stub({}, withContacts())
+      const { wrapper } = await render({ url: '/people/users/n1', workspace })
+      expect(wrapper.find('[data-block="contacts"]').exists()).toBe(false)
+      expect(wrapper.find('[data-block="note"]').exists()).toBe(true)
+      expect(wrapper.text()).not.toContain(printed.phone)
+    })
+
     it('shows empty fields for a member whose contacts are not given', async () => {
       stub({}, signers())
       const { wrapper } = await render({ url: '/people/users/n1' })
@@ -1532,15 +1551,17 @@ describe('People & access › how people sign in, and what is noted about them',
     // The register names the field by its number, as every refusal carries its fields:
     // 1 the position, 2 the phone, 3 the e-mail.
     it.each([
-      ['phone', 2, 'The contacts were not saved: a phone may hold only digits and spaces, with one plus sign at the start, and at most 100 characters.'],
-      ['email', 3, 'The contacts were not saved: an e-mail must look like name@example.com, at most 100 characters.'],
-      ['position', 1, 'The contacts were not saved: the position may be at most 100 characters.'],
-    ])('says in words which contact the register refused (%s), marks the field, and shows no value', async (name, fieldName, sentence) => {
+      ['phone', 2, 'invalid', 'The contacts were not saved: a phone may hold only digits and spaces, with one plus sign at the start, and at most 100 characters.'],
+      ['email', 3, 'invalid', 'The contacts were not saved: an e-mail must look like name@example.com, at most 100 characters.'],
+      ['position', 1, 'too_long', 'The contacts were not saved: the position may be at most 100 characters.'],
+      ['position', 1, 'invalid', 'The contacts were not saved: the position holds a character that cannot be seen. Type the position by hand.'],
+      ['position', 'position', 'invalid', 'The contacts were not saved: the position holds a character that cannot be seen. Type the position by hand.'],
+    ])('says in words which contact the register refused (%s, %s, %s), marks the field, and shows no value', async (name, fieldName, reason, sentence) => {
       stub(
         {
           [`PUT ${T}/users/n1/contacts`]: {
             status: 422,
-            body: { code: 'err:membership:invalid', errors: [{ field: fieldName, reason: 'invalid' }], detail: 'secret detail' },
+            body: { code: 'err:membership:invalid', errors: [{ field: fieldName, reason }], detail: 'secret detail' },
           },
         },
         signers(),

@@ -10,6 +10,7 @@ import SaidLine from '../../components/SaidLine.vue'
 import { wayOf } from '../../lib/people'
 import { HISTORY } from '../../routes'
 import { usePeople, type Member } from '../../stores/people'
+import { useAdminSession } from '../../stores/session'
 import PersonContacts from './PersonContacts.vue'
 import PersonNote from './PersonNote.vue'
 import PersonWay from './PersonWay.vue'
@@ -38,6 +39,9 @@ watch(
 onMounted(() => void people.ensurePositions())
 
 const revoked = computed(() => props.member.status === 'revoked')
+// Contacts are kept for the documents that print them: a company whose products print none is not asked for them.
+const session = useAdminSession()
+const printsContacts = computed(() => session.me?.workspace?.printsContacts === true)
 const firstName = computed(() => props.member.displayName.split(/\s+/)[0] ?? props.member.displayName)
 
 /** What the last act said, unless it was the note's, which says it under the note. */
@@ -116,7 +120,7 @@ const link =
 
     <PersonWay :member="member" />
     <!-- A revoked person's note went with their access; none is written on them again. -->
-    <PersonContacts v-if="!revoked" :member="member" />
+    <PersonContacts v-if="!revoked && printsContacts" :member="member" />
     <PersonNote v-if="!revoked" :member="member" />
 
     <div v-if="revoked" :class="section">

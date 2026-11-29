@@ -167,7 +167,9 @@ marked on every one of them.
   it, **Contacts on documents**: the person's position, phone and e-mail as printed on the documents they prepare,
   saved with **Save contacts**. Each is checked before sending (at most 100 characters; a phone of digits and spaces
   with at most one leading plus; an e-mail with one at sign and a dot after it), and a field the register refuses is
-  marked. The block is not offered for a person whose access ended.
+  marked. The block is offered only where the coordinator's identity answer says the company prints contacts
+  (`workspace.printsContacts`), and not for a person whose access ended. History says in words that a person's contacts
+  changed or were cleared, never what they say.
   **Invite a person**, at the top right of Users, takes a name and a personal code with the country that issued it
   (Latvia, Estonia or Lithuania), the code in the kit's identity-code field; the person's row then reads *invited,
   not signed in yet* until their first card sign-in.

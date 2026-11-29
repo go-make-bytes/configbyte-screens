@@ -93,6 +93,8 @@ export interface Names {
   isService(id: string): boolean
   /** Whether a member is an assistant: one person's own, through which their AI app works. */
   isAssistant(id: string): boolean
+  /** Whether the actor of a line is that member: the person wrote about themselves. */
+  isSelf(id: string, actor: string): boolean
 }
 
 /** Corporate login issuers a person knows by name, by the host of the issuer's address. */
@@ -223,6 +225,13 @@ export function registerWords(line: HistoryLine, names: Names): Worded | null {
       return by('assistantRenamed', { from: asText(p.from), to: asText(p.to) })
     case 'noteChanged':
       return by(p.cleared === true ? 'noteCleared' : 'noteChanged', { person })
+    // The line says only that the contacts changed, never what they say. A person
+    // writing their own is not named a second time.
+    case 'contactsChanged': {
+      const key = p.cleared === true ? 'contactsCleared' : 'contactsChanged'
+
+      return names.isSelf(member, line.actor) ? by(`${key}Own`) : by(key, { person })
+    }
     case 'roleGranted':
     case 'roleRevoked': {
       const given = line.kind === 'roleGranted'
