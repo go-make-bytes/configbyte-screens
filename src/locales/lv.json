@@ -370,6 +370,17 @@
             "other": "Personas kodu neizdevās parādīt."
           }
         },
+        "contacts": {
+          "label": "Kontakti dokumentos",
+          "position": "Amats dokumentos",
+          "phone": "Tālrunis",
+          "email": "E-pasts",
+          "save": "Saglabāt kontaktus",
+          "hint": "Drukājas uz dokumentiem, ko šis cilvēks sagatavo. Cilvēks tos var mainīt arī pats, sadaļā „Mani kontakti”.",
+          "tooLong": "Ne vairāk kā {max} rakstzīmes.",
+          "phoneInvalid": "Tikai cipari un atstarpes, sākumā var būt viena plusa zīme.",
+          "emailInvalid": "E-pastam jābūt formā vards{'@'}piemers.lv."
+        },
         "note": {
           "label": "Piezīme",
           "placeholder": "Viss, ko vēlaties atcerēties par šo cilvēku",
@@ -517,6 +528,7 @@
         "typeDeleted": "Lietotāja veids izdzēsts.",
         "corporateLogin": "Saglabāts: no šī brīža to saņem cilvēki, kas ienāk ar uzņēmuma pieteikšanos.",
         "noteSaved": "Piezīme saglabāta.",
+        "contactsSaved": "Kontakti saglabāti.",
         "invited": "{name} uzaicināts. Rindā rakstīts: uzaicināts, vēl nav pieslēdzies, līdz pirmajai pieslēgšanās reizei ar karti.",
         "assistantAdded": "{name} pievienots cilvēkam {person} ar lomu «{role}». {first} tam pievieno savu MI lietotni, pierakstoties lietotnē.",
         "assistantAddedFirst": "{name} pievienots cilvēkam {person} ar lomu «{role}», kas šai darbvietai tagad ir (sadaļā Lomas). {first} tam pievieno savu MI lietotni, pierakstoties lietotnē.",
@@ -544,6 +556,11 @@
         "setupBox": "Šī atļauja iestata darbvietu, un to dod tikai atzīme Administrators.",
         "noteInvalid": "Piezīme netika saglabāta: tā drīkst būt ne garāka par 1000 rakstzīmēm.",
         "personGone": "Šī persona vairs nav darbvietā, tāpēc piezīme netika saglabāta.",
+        "contactsInvalid": "Kontakti netika saglabāti: pārbaudiet laukus un mēģiniet vēlreiz.",
+        "contactsPositionInvalid": "Kontakti netika saglabāti: amats dokumentos drīkst būt ne garāks par 100 rakstzīmēm.",
+        "contactsPhoneInvalid": "Kontakti netika saglabāti: tālrunī drīkst būt tikai cipari un atstarpes, sākumā ar vienu plusa zīmi, ne vairāk kā 100 rakstzīmes.",
+        "contactsEmailInvalid": "Kontakti netika saglabāti: e-pastam jābūt formā vards{'@'}piemers.lv, ne garākam par 100 rakstzīmēm.",
+        "contactsGone": "Šī persona vairs nav darbvietā, tāpēc kontakti netika saglabāti.",
         "inviteConflict": "Cilvēks ar šo personas kodu jau ir šajā darbvietā.",
         "inviteInvalid": "Šis vārds vai personas kods netika pieņemts. Pārbaudiet tos un mēģiniet vēlreiz.",
         "inviteUnavailable": "Šī izvietošana šobrīd nevar pievienot cilvēkus, tāpēc neviens netika uzaicināts.",

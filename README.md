@@ -163,7 +163,11 @@ marked on every one of them.
   recorded or because there is none, is not shown, and the reason is said in words; a person invited and not yet
   signed in has the code masked and no **Show personal code**. Names, emails and notes are each drawn isolated,
   deciding their own direction. Under it, a **Note** an
-  administrator writes about the person (up to 1,000 characters, line breaks kept), saved with **Save note**.
+  administrator writes about the person (up to 1,000 characters, line breaks kept), saved with **Save note**. Above
+  it, **Contacts on documents**: the person's position, phone and e-mail as printed on the documents they prepare,
+  saved with **Save contacts**. Each is checked before sending (at most 100 characters; a phone of digits and spaces
+  with at most one leading plus; an e-mail with one at sign and a dot after it), and a field the register refuses is
+  marked. The block is not offered for a person whose access ended.
   **Invite a person**, at the top right of Users, takes a name and a personal code with the country that issued it
   (Latvia, Estonia or Lithuania), the code in the kit's identity-code field; the person's row then reads *invited,
   not signed in yet* until their first card sign-in.
@@ -589,7 +593,7 @@ with the `__Host-` cookies.
 | `POST` | `/logout` | ends the session; answers where to go next |
 | `GET` | `/config/export` | the whole configuration as one file |
 | `POST` | `/config/import?dryRun=true` · `/config/import` | what a file would do, then applying exactly that |
-| any | `/sections/{section}/{path}` | relayed to that section's owner: People & access calls the register's `tenants/{id}/access`, `…/roles`, `…/user-types`, `…/corporate-login-default`, `…/administrators/{user}`, `…/chart/positions`, `…/assistants?whole=true`, `…/assistants`, `…/assistants/{user}/name`, `users/{user}`, `…/users/{user}/note`, `…/users/{user}/identity-code`, `…/people` and `config`; History calls `history` on the register and on each stream's owner |
+| any | `/sections/{section}/{path}` | relayed to that section's owner: People & access calls the register's `tenants/{id}/access`, `…/roles`, `…/user-types`, `…/corporate-login-default`, `…/administrators/{user}`, `…/chart/positions`, `…/assistants?whole=true`, `…/assistants`, `…/assistants/{user}/name`, `users/{user}`, `…/users/{user}/note`, `…/users/{user}/contacts`, `…/users/{user}/identity-code`, `…/people` and `config`; History calls `history` on the register and on each stream's owner |
 | `GET` · `DELETE` | `/assistants/{assistant}/connections` · `DELETE …/connections/{id}` | with `assistants`: the AI apps connected as one assistant, all of them signed out (before its removal), or one |
 
 The deployment's own area calls the coordinator's own routes below `/deployment` (never the relay): `GET`

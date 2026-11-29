@@ -117,6 +117,19 @@ describe('the refusals of the deployment’s area', () => {
     expect(isAssuranceTooLow(refused)).toBe(false)
   })
 
+  it('keeps the field list of a refusal, by name or number, and drops entries that name no field', async () => {
+    const body = { code: 'err:membership:invalid', errors: [{ field: 'phone', reason: 'invalid' }, { field: 3, reason: 'invalid' }, { reason: 'x' }, 'junk'] }
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 422, headers: new Headers(), json: async () => body }) as unknown as Response))
+    const refused = await get('/x').catch((e: unknown) => e)
+    expect(refused).toMatchObject({
+      status: 422,
+      errors: [
+        { field: 'phone', reason: 'invalid' },
+        { field: 3, reason: 'invalid' },
+      ],
+    })
+  })
+
   it('knows a sign-in that is not the strongest as a named refusal of its own', () => {
     const refused = new ApiError(403, ASSURANCE_TOO_LOW, 'stronger')
     expect(isAssuranceTooLow(refused)).toBe(true)

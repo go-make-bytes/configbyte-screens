@@ -3,6 +3,22 @@
 All notable changes to this package are recorded here. It follows [Keep a Changelog](https://keepachangelog.com/),
 and the package is consumed as a pinned git tag.
 
+## v0.18.0
+
+Built on `uibyte` `v0.21.0` (unchanged): no move of a host's own `uibyte` pin is needed. **Needs** a register that
+serves each member's `contacts` in the access list and takes `PUT …/users/{user}/contacts`; against an older one the
+block shows empty fields and a save is refused.
+
+### Added
+
+- **Contacts on documents**, a block on an open person in People & access, above the note: *Position on documents*,
+  *Phone* and *E-mail*, saved with *Save contacts* by an administrator, and shown again from the access list. Each
+  field is checked before anything is sent (at most 100 characters; a phone of digits and spaces with at most one
+  leading plus; an e-mail with one at sign and a dot after it), and a field the register refuses is marked and named
+  in the sentence. The block is not offered for a person whose access ended. Words in Latvian and English.
+- `Member.contacts` and the `Contacts` type; the people store's `setContacts`.
+- `ApiError.errors`: the field list of a refusal, each entry a field (a name or a number) and a short reason word.
+
 ## v0.17.0
 
 Built on `uibyte` `v0.21.0` (was `v0.20.0`): move a host's own `uibyte` pin to the same tag together with this one,

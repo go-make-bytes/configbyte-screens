@@ -1463,6 +1463,202 @@ describe('People & access › how people sign in, and what is noted about them',
     expect(wrapper.find('[data-said]').exists()).toBe(false)
   })
 
+  describe('the contacts printed on documents', () => {
+    const printed = { position: 'Estimator', phone: '+371 20 000 001', email: 'nina@mail.example' }
+    const withContacts = () => signers().map((m) => (m.id === 'n1' ? { ...m, contacts: printed } : m))
+    const field = (wrapper: W, name: string) => wrapper.get(`input[data-field="contact-${name}"]`)
+    const saveButton = (wrapper: W) => wrapper.get('[data-act="save-contacts"]')
+
+    it('shows the contacts the register holds, before the note, with its words', async () => {
+      stub({}, withContacts())
+      const { wrapper } = await render({ url: '/people/users/n1' })
+      const block = wrapper.get('[data-block="contacts"]')
+      expect((field(wrapper, 'position').element as HTMLInputElement).value).toBe('Estimator')
+      expect((field(wrapper, 'phone').element as HTMLInputElement).value).toBe('+371 20 000 001')
+      expect((field(wrapper, 'email').element as HTMLInputElement).value).toBe('nina@mail.example')
+      expect(block.text()).toContain('Contacts on documents')
+      expect(block.text()).toContain('Printed on the documents this person prepares. They can also change them themselves, under “My contacts”.')
+      expect(block.element.compareDocumentPosition(wrapper.get('[data-block="note"]').element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      // Nothing changed, nothing to save.
+      expect(saveButton(wrapper).attributes('disabled')).toBeDefined()
+    })
+
+    it('shows empty fields for a member whose contacts are not given', async () => {
+      stub({}, signers())
+      const { wrapper } = await render({ url: '/people/users/n1' })
+      expect((field(wrapper, 'position').element as HTMLInputElement).value).toBe('')
+      expect((field(wrapper, 'email').element as HTMLInputElement).value).toBe('')
+    })
+
+    it('saves the three, says so once under the block, and reads the people again', async () => {
+      const saved = signers().map((m) => (m.id === 'n1' ? { ...m, contacts: { position: 'Lead', phone: '+371 20 000 002', email: 'lead@mail.example' } } : m))
+      stub(
+        {
+          [`PUT ${T}/users/n1/contacts`]: { status: 200, body: { userId: 'n1', changed: true } },
+          [`GET ${T}/access`]: [
+            { status: 200, body: { members: signers(), signInRead: true } },
+            { status: 200, body: { members: saved, signInRead: true } },
+          ],
+        },
+        signers(),
+      )
+      const { wrapper } = await render({ url: '/people/users/n1' })
+      await field(wrapper, 'position').setValue('Lead')
+      await field(wrapper, 'phone').setValue('+371 20 000 002')
+      await field(wrapper, 'email').setValue('lead@mail.example')
+      expect(saveButton(wrapper).attributes('disabled')).toBeUndefined()
+      await saveButton(wrapper).trigger('click')
+      await settle(wrapper)
+      expect(writes()).toEqual([
+        { method: 'PUT', url: `${T}/users/n1/contacts`, body: { position: 'Lead', phone: '+371 20 000 002', email: 'lead@mail.example' }, csrf: 'tok-1' },
+      ])
+      expect(wrapper.findAll('[data-said]')).toHaveLength(1)
+      expect(wrapper.get('[data-block="contacts"] [data-said="said"]').text()).toBe('The contacts were saved.')
+      expect(reads('/access')).toBe(2)
+      expect(saveButton(wrapper).attributes('disabled')).toBeDefined()
+    })
+
+    it('sends cleared fields as empty text', async () => {
+      stub({ [`PUT ${T}/users/n1/contacts`]: { status: 200, body: { userId: 'n1', changed: true } } }, withContacts())
+      const { wrapper } = await render({ url: '/people/users/n1' })
+      await field(wrapper, 'position').setValue('')
+      await field(wrapper, 'phone').setValue('')
+      await field(wrapper, 'email').setValue('')
+      await saveButton(wrapper).trigger('click')
+      await settle(wrapper)
+      expect(writes()[0]!.body).toEqual({ position: '', phone: '', email: '' })
+    })
+
+    // The register names the field by its number, as every refusal carries its fields:
+    // 1 the position, 2 the phone, 3 the e-mail.
+    it.each([
+      ['phone', 2, 'The contacts were not saved: a phone may hold only digits and spaces, with one plus sign at the start, and at most 100 characters.'],
+      ['email', 3, 'The contacts were not saved: an e-mail must look like name@example.com, at most 100 characters.'],
+      ['position', 1, 'The contacts were not saved: the position may be at most 100 characters.'],
+    ])('says in words which contact the register refused (%s), marks the field, and shows no value', async (name, fieldName, sentence) => {
+      stub(
+        {
+          [`PUT ${T}/users/n1/contacts`]: {
+            status: 422,
+            body: { code: 'err:membership:invalid', errors: [{ field: fieldName, reason: 'invalid' }], detail: 'secret detail' },
+          },
+        },
+        signers(),
+      )
+      const { wrapper } = await render({ url: '/people/users/n1' })
+      await field(wrapper, 'position').setValue('Lead')
+      await saveButton(wrapper).trigger('click')
+      await settle(wrapper)
+      expect(wrapper.get('[data-block="contacts"] [data-said="refused"]').text()).toBe(sentence)
+      expect(field(wrapper, name).attributes('aria-invalid')).toBe('true')
+      expect(wrapper.text()).not.toContain('secret detail')
+      // Editing takes the sentence away.
+      await field(wrapper, 'position').setValue('Lead 2')
+      expect(wrapper.find('[data-said]').exists()).toBe(false)
+    })
+
+    it('says a refusal with no field named in general words', async () => {
+      stub({ [`PUT ${T}/users/n1/contacts`]: { status: 422, body: { code: 'err:membership:invalid' } } }, signers())
+      const { wrapper } = await render({ url: '/people/users/n1' })
+      await field(wrapper, 'position').setValue('Lead')
+      await saveButton(wrapper).trigger('click')
+      await settle(wrapper)
+      expect(wrapper.get('[data-block="contacts"] [data-said="refused"]').text()).toBe('The contacts were not saved: check the fields and try again.')
+    })
+
+    it('has no contacts block for a person whose access ended', async () => {
+      stub()
+      const { wrapper } = await render({ url: '/people/users/m5' })
+      expect(wrapper.find('[data-panel]').exists()).toBe(true)
+      expect(wrapper.find('[data-block="contacts"]').exists()).toBe(false)
+    })
+
+    it('allows 100 characters in a field and refuses 101 before sending, saying so on the field', async () => {
+      stub({ [`PUT ${T}/users/n1/contacts`]: { status: 200, body: { userId: 'n1', changed: true } } }, signers())
+      const { wrapper } = await render({ url: '/people/users/n1' })
+      await field(wrapper, 'position').setValue('a'.repeat(100))
+      expect(saveButton(wrapper).attributes('disabled')).toBeUndefined()
+      expect(wrapper.get('[data-block="contacts"]').text()).not.toContain('At most 100 characters.')
+      await field(wrapper, 'position').setValue('a'.repeat(101))
+      expect(saveButton(wrapper).attributes('disabled')).toBeDefined()
+      expect(wrapper.get('[data-block="contacts"]').text()).toContain('At most 100 characters.')
+      expect(field(wrapper, 'position').attributes('aria-invalid')).toBe('true')
+      await saveButton(wrapper).trigger('click')
+      await settle(wrapper)
+      expect(writes()).toEqual([])
+    })
+
+    it('counts characters, not bytes, for the 100', async () => {
+      stub({}, signers())
+      const { wrapper } = await render({ url: '/people/users/n1' })
+      await field(wrapper, 'position').setValue('ā'.repeat(100))
+      expect(saveButton(wrapper).attributes('disabled')).toBeUndefined()
+      await field(wrapper, 'position').setValue('ā'.repeat(101))
+      expect(saveButton(wrapper).attributes('disabled')).toBeDefined()
+    })
+
+    it.each([
+      ['', true],
+      ['+371 20 000 001', true],
+      ['20000001', true],
+      ['+', false],
+      ['++371', false],
+      ['371+20', false],
+      ['20-000-001', false],
+      ['(371) 2000', false],
+      ['2000 abc', false],
+      ['+371 ' + '1'.repeat(96), false],
+    ])('checks a phone of %j before sending: %s', async (value, fine) => {
+      stub({}, signers())
+      const { wrapper } = await render({ url: '/people/users/n1' })
+      await field(wrapper, 'phone').setValue(value)
+      expect(field(wrapper, 'phone').attributes('aria-invalid')).toBe(fine ? undefined : 'true')
+      // An empty phone is no change from the empty one held; any other fine value can be saved.
+      if (value !== '' && fine) expect(saveButton(wrapper).attributes('disabled')).toBeUndefined()
+      if (!fine) expect(saveButton(wrapper).attributes('disabled')).toBeDefined()
+    })
+
+    it.each([
+      ['', true],
+      ['a@b.c', true],
+      ['nina.n@mail.example', true],
+      ['nina', false],
+      ['nina@mail', false],
+      ['@mail.example', false],
+      ['nina@@mail.example', false],
+      ['a@b@c.example', false],
+      ['nina.mail@example', false],
+    ])('checks an e-mail of %j before sending: %s', async (value, fine) => {
+      stub({}, signers())
+      const { wrapper } = await render({ url: '/people/users/n1' })
+      await field(wrapper, 'email').setValue(value)
+      expect(field(wrapper, 'email').attributes('aria-invalid')).toBe(fine ? undefined : 'true')
+      if (value !== '' && fine) expect(saveButton(wrapper).attributes('disabled')).toBeUndefined()
+      if (!fine) expect(saveButton(wrapper).attributes('disabled')).toBeDefined()
+    })
+
+    it('says its words in Latvian', async () => {
+      stub({}, signers())
+      const s = await render({ url: '/people/users/n1', locale: 'lv' })
+      const block = s.wrapper.get('[data-block="contacts"]')
+      expect(block.text()).toContain('Kontakti dokumentos')
+      expect(block.text()).toContain('Amats dokumentos')
+      expect(block.text()).toContain('Tālrunis')
+      expect(block.text()).toContain('E-pasts')
+      expect(block.text()).toContain('Drukājas uz dokumentiem, ko šis cilvēks sagatavo. Cilvēks tos var mainīt arī pats, sadaļā „Mani kontakti”.')
+      expect(s.wrapper.get('[data-act="save-contacts"]').text()).toBe('Saglabāt kontaktus')
+    })
+
+    it('puts no person’s name in any of its sentences', async () => {
+      stub({ [`PUT ${T}/users/n1/contacts`]: { status: 200, body: { userId: 'n1', changed: true } } }, signers())
+      const { wrapper } = await render({ url: '/people/users/n1' })
+      await field(wrapper, 'position').setValue('Lead')
+      await saveButton(wrapper).trigger('click')
+      await settle(wrapper)
+      expect(wrapper.get('[data-block="contacts"]').text()).not.toContain('Nina')
+    })
+  })
+
   it('opens the invitation from the top right of Users, and asks for a name and then a code before anything is sent', async () => {
     stub({}, signers())
     const { wrapper } = await render()
