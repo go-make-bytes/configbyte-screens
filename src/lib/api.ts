@@ -58,13 +58,30 @@ export class ApiError extends Error {
   code: string
   /** Where the refusal points instead, when it carries a related link. */
   related: string
+  /** The fields at fault, as the refusal listed them: each by its name or its number, with a short reason word. */
+  errors: { field: string | number; reason: string }[]
 
-  constructor(status: number, code: string, message: string, related = '') {
+  constructor(status: number, code: string, message: string, related = '', errors: { field: string | number; reason: string }[] = []) {
     super(message)
     this.status = status
     this.code = code
     this.related = related
+    this.errors = errors
   }
+}
+
+/** The field list of a refusal's body, keeping only entries that name a field; anything else is left out. */
+function fieldsOf(body: unknown): { field: string | number; reason: string }[] {
+  const list = (body as { errors?: unknown } | null)?.errors
+  if (!Array.isArray(list)) return []
+
+  return list.flatMap((e: unknown) => {
+    const item = e as { field?: unknown; reason?: unknown } | null
+    const field = item?.field
+    if (typeof field !== 'string' && typeof field !== 'number') return []
+
+    return [{ field, reason: typeof item?.reason === 'string' ? item.reason : '' }]
+  })
 }
 
 /** Whether a failure is the refusal that carries this status and code. */
@@ -99,9 +116,11 @@ export function relatedLink(header: string | null): string {
 export async function refusalOf(resp: Response): Promise<ApiError> {
   let code = ''
   let detail = ''
+  let errors: { field: string | number; reason: string }[] = []
   try {
     const body = await resp.json()
     code = body.code ?? ''
+    errors = fieldsOf(body)
     // The title is the message meant for a person; a detail only reaches us
     // when its emitter marked it safe to show.
     detail = body.detail ?? body.title ?? ''
@@ -109,7 +128,7 @@ export async function refusalOf(resp: Response): Promise<ApiError> {
     // A non-JSON body: the status alone carries the signal.
   }
 
-  const refused = new ApiError(resp.status, code, detail || `HTTP ${resp.status}`, relatedLink(resp.headers.get('Link')))
+  const refused = new ApiError(resp.status, code, detail || `HTTP ${resp.status}`, relatedLink(resp.headers.get('Link')), errors)
   if (isOtherWorkspace(refused)) workspaceMoved()
 
   return refused

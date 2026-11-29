@@ -41,8 +41,17 @@ export interface Member {
   lastSignedInOn: string | null
   /** What an administrator wrote about the member; empty when nothing was. */
   note: string
+  /** The contacts printed on the documents the member prepares; each empty when not given, absent when the register did not say. */
+  contacts?: Contacts
   /** How a person signs in; absent for a service, and for everyone when the register could not read it. */
   signIn?: SignIn
+}
+
+/** A member's position, phone and e-mail as printed on documents. */
+export interface Contacts {
+  position: string
+  phone: string
+  email: string
 }
 
 /** How a person signs in: by an email, by a personal code, or in no way at all. */
@@ -150,11 +159,28 @@ export interface Said {
   /** The host's own sentence, a key of its translator. */
   hostKey?: string
   /** Where on the screen the words belong, when not in the line every act shares. */
-  place?: 'note' | 'invite'
+  place?: 'note' | 'invite' | 'contacts'
+  /** The contacts a refusal names, so the screen can mark them. */
+  fields?: ('position' | 'phone' | 'email')[]
 }
 
 /** The register's code for ending the access of the person who is the deployment's last administrator. */
 const LAST_DEPLOYMENT_ADMIN = 'err:membership:last_deployment_admin'
+
+/** The sentence for a refusal that names exactly one of the contacts. */
+const CONTACT_REFUSALS = { position: 'contactsPositionInvalid', phone: 'contactsPhoneInvalid', email: 'contactsEmailInvalid' } as const
+
+/** The contacts a refusal's field list names, by name or by their place in the request (position, phone, e-mail), once each. */
+function namedContacts(errors: { field: string | number }[]): ('position' | 'phone' | 'email')[] {
+  const order = ['position', 'phone', 'email'] as const
+  const found = errors.flatMap((e) => {
+    const name = typeof e.field === 'number' ? order[e.field - 1] : order.find((o) => o === e.field)
+
+    return name ? [name] : []
+  })
+
+  return order.filter((o) => found.includes(o))
+}
 
 /** The acts whose refusals read differently. */
 type Act =
@@ -170,6 +196,7 @@ type Act =
   | 'corporateLogin'
   | 'setting'
   | 'saveNote'
+  | 'saveContacts'
   | 'invite'
   | 'addAssistant'
   | 'renameAssistant'
@@ -591,6 +618,16 @@ export const usePeople = defineStore('configbyte-people', {
         if (e.status === 422) return refused('noteInvalid')
         if (e.status === 404) return refused('personGone')
       }
+      if (act === 'saveContacts') {
+        if (e.status === 404) return refused('contactsGone')
+        if (e.status === 400 || e.status === 422) {
+          // The refusal's field list says which contacts to mark; one named is said by name, any other count in general.
+          const named = namedContacts(e.errors)
+          const one = named.length === 1 ? named[0]! : null
+
+          return { ...refused(one ? CONTACT_REFUSALS[one] : 'contactsInvalid'), fields: named }
+        }
+      }
       if (act === 'invite') {
         if (e.status === 422) return refused('inviteInvalid')
         if (e.status === 409) return refused('inviteConflict')
@@ -797,6 +834,19 @@ export const usePeople = defineStore('configbyte-people', {
         'noteSaved',
         { name: member.displayName },
         { reread: ['access'], place: 'note' },
+      )
+    },
+
+    /** Save the contacts a person's documents carry; the people are read again so the panel shows what the register holds. */
+    setContacts(member: Member, contacts: Contacts) {
+      const { position, phone, email } = contacts
+
+      return this.act(
+        'saveContacts',
+        () => put(this.tenantPath(`users/${segment(member.id)}/contacts`), { position, phone, email }),
+        'contactsSaved',
+        { name: member.displayName },
+        { reread: ['access'], place: 'contacts' },
       )
     },
 

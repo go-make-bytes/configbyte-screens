@@ -370,6 +370,17 @@
             "other": "The personal code could not be shown."
           }
         },
+        "contacts": {
+          "label": "Contacts on documents",
+          "position": "Position on documents",
+          "phone": "Phone",
+          "email": "E-mail",
+          "save": "Save contacts",
+          "hint": "Printed on the documents this person prepares. They can also change them themselves, under “My contacts”.",
+          "tooLong": "At most {max} characters.",
+          "phoneInvalid": "Digits and spaces only; one plus sign may start it.",
+          "emailInvalid": "An e-mail must look like name{'@'}example.com."
+        },
         "note": {
           "label": "Note",
           "placeholder": "Anything you want to remember about this person",
@@ -517,6 +528,7 @@
         "typeDeleted": "The user type was deleted.",
         "corporateLogin": "Saved: people arriving through the corporate login get this from now on.",
         "noteSaved": "The note was saved.",
+        "contactsSaved": "The contacts were saved.",
         "invited": "Invited. {name}’s row says invited, not signed in yet until their first card sign-in.",
         "assistantAdded": "{name} was added for {person}, with the role «{role}». {first} connects their AI app to it by signing in at the app.",
         "assistantAddedFirst": "{name} was added for {person}, with the role «{role}», which this workspace now has (on Roles). {first} connects their AI app to it by signing in at the app.",
@@ -544,6 +556,11 @@
         "setupBox": "That box sets up the workspace, and only the Administrator checkbox holds it.",
         "noteInvalid": "The note was not saved: it may be at most 1,000 characters.",
         "personGone": "This person is not in the workspace any more, so the note was not saved.",
+        "contactsInvalid": "The contacts were not saved: check the fields and try again.",
+        "contactsPositionInvalid": "The contacts were not saved: the position may be at most 100 characters.",
+        "contactsPhoneInvalid": "The contacts were not saved: a phone may hold only digits and spaces, with one plus sign at the start, and at most 100 characters.",
+        "contactsEmailInvalid": "The contacts were not saved: an e-mail must look like name{'@'}example.com, at most 100 characters.",
+        "contactsGone": "This person is not in the workspace any more, so the contacts were not saved.",
         "inviteConflict": "A person with that personal code is already in this workspace.",
         "inviteInvalid": "That name or personal code was not accepted. Check them and try again.",
         "inviteUnavailable": "This deployment cannot add people just now, so nobody was invited.",

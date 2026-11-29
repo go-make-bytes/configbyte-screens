@@ -22,6 +22,32 @@ export const MASK_MAX = 16
 /** The most characters a note about a person may have. */
 export const NOTE_MAX = 1000
 
+/** The most characters each of a person's contacts may have. */
+export const CONTACT_MAX = 100
+
+/** The contacts a person's documents carry. */
+export type ContactField = 'position' | 'phone' | 'email'
+
+export const CONTACT_FIELDS: ContactField[] = ['position', 'phone', 'email']
+
+/**
+ * Why a contact cannot be sent, or an empty string when it can: `tooLong` over a hundred characters,
+ * `invalid` for a phone that is not digits and spaces with at most one leading plus, or an e-mail
+ * without exactly one at sign, something before it and a dot after it. An empty value is always fine.
+ */
+export function contactProblem(field: ContactField, value: string): '' | 'tooLong' | 'invalid' {
+  const v = value.trim()
+  if (v === '') return ''
+  if ([...v].length > CONTACT_MAX) return 'tooLong'
+  if (field === 'phone' && !/^\+?[0-9 ]+$/.test(v)) return 'invalid'
+  if (field === 'email') {
+    const parts = v.split('@')
+    if (parts.length !== 2 || parts[0] === '' || !parts[1]!.includes('.')) return 'invalid'
+  }
+
+  return ''
+}
+
 /** How many characters of a personal note a row of the list shows before it is cut. */
 export const NOTE_PREVIEW = 34
 

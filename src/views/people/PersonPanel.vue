@@ -10,6 +10,7 @@ import SaidLine from '../../components/SaidLine.vue'
 import { wayOf } from '../../lib/people'
 import { HISTORY } from '../../routes'
 import { usePeople, type Member } from '../../stores/people'
+import PersonContacts from './PersonContacts.vue'
 import PersonNote from './PersonNote.vue'
 import PersonWay from './PersonWay.vue'
 import { useLast } from './useLast'
@@ -40,7 +41,7 @@ const revoked = computed(() => props.member.status === 'revoked')
 const firstName = computed(() => props.member.displayName.split(/\s+/)[0] ?? props.member.displayName)
 
 /** What the last act said, unless it was the note's, which says it under the note. */
-const saidHere = computed(() => (people.said && people.said.place !== 'note' ? people.said : null))
+const saidHere = computed(() => (people.said && people.said.place !== 'note' && people.said.place !== 'contacts' ? people.said : null))
 
 function stateOf(m: Member): string {
   if (m.status === 'invited') return t(w('marks.invited'))
@@ -115,6 +116,7 @@ const link =
 
     <PersonWay :member="member" />
     <!-- A revoked person's note went with their access; none is written on them again. -->
+    <PersonContacts v-if="!revoked" :member="member" />
     <PersonNote v-if="!revoked" :member="member" />
 
     <div v-if="revoked" :class="section">
