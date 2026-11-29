@@ -625,7 +625,11 @@ export const usePeople = defineStore('configbyte-people', {
           const named = namedContacts(e.errors)
           const one = named.length === 1 ? named[0]! : null
 
-          return { ...refused(one ? CONTACT_REFUSALS[one] : 'contactsInvalid'), fields: named }
+          // A position is refused for its length or for a character that cannot be seen: the reason says which.
+          const hidden = one === 'position' && e.errors.some((x) => x.reason === 'invalid')
+          const word = hidden ? 'contactsPositionHidden' : one ? CONTACT_REFUSALS[one] : 'contactsInvalid'
+
+          return { ...refused(word), fields: named }
         }
       }
       if (act === 'invite') {

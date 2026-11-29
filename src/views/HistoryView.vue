@@ -204,6 +204,7 @@ const names: Names = {
   },
   isService: (id) => people.byId(id)?.kind === 'service',
   isAssistant: (id) => isAssistantKey(people.byId(id)?.subjectKey ?? ''),
+  isSelf: (id, actor) => actor !== '' && people.byId(id)?.subjectKey === actor,
 }
 
 /** The names the host's sentences may use, from the lists this screen already holds. */

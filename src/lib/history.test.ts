@@ -70,6 +70,7 @@ const names: Names = {
   grant: (group, level) => ({ 'membership/chart': 'see the Chart of authority' } as Record<string, string>)[`${group}/${level}`] ?? '',
   isService: (id) => id === 'm5' || id === 'a1' || id === 'a2',
   isAssistant: (id) => id === 'a1' || id === 'a2',
+  isSelf: () => false,
 }
 const line = (kind: string, payload: Record<string, unknown>, userId = '') => ({ section: 'members', id: 'e1', at: '2026-10-03T11:40:00Z', actor: 'sub:A', kind, payload, userId })
 
@@ -265,5 +266,25 @@ describe('the lines about a person’s note', () => {
       who: { actor: 'sub:A' },
       words: { key: 'configbyte.history.lines.noteCleared', values: { person: 'Jānis Ozols' } },
     })
+  })
+})
+
+describe('the lines about a person’s contacts', () => {
+  it('says changed and cleared contacts, by the administrator, naming the person', () => {
+    expect(registerWords(line('contactsChanged', { cleared: false }, 'm1'), names)).toEqual({
+      who: { actor: 'sub:A' },
+      words: { key: 'configbyte.history.lines.contactsChanged', values: { person: 'Jānis Ozols' } },
+    })
+    expect(registerWords(line('contactsChanged', { cleared: true }, 'm1'), names)).toEqual({
+      who: { actor: 'sub:A' },
+      words: { key: 'configbyte.history.lines.contactsCleared', values: { person: 'Jānis Ozols' } },
+    })
+  })
+
+  it('names nobody a second time when the person wrote their own', () => {
+    const own = { ...names, isSelf: (id: string, actor: string) => id === 'm1' && actor === 'sub:A' }
+    expect(registerWords(line('contactsChanged', { cleared: false }, 'm1'), own)?.words).toEqual({ key: 'configbyte.history.lines.contactsChangedOwn', values: {} })
+    expect(registerWords(line('contactsChanged', { cleared: true }, 'm1'), own)?.words).toEqual({ key: 'configbyte.history.lines.contactsClearedOwn', values: {} })
+    expect(registerWords(line('contactsChanged', { cleared: false }, 'm2'), own)?.words?.key).toBe('configbyte.history.lines.contactsChanged')
   })
 })

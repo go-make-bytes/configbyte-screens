@@ -40,8 +40,11 @@ export interface Identity {
   loginMethod: string
   loa: string
   tenant: string
-  /** The workspace's own name and what it was given; null when they could not be read. */
-  workspace?: { name: string; entitlements: { service: string; feature: string }[] } | null
+  /**
+   * The workspace's own name and what it was given; null when they could not be read. `printsContacts` says a product
+   * it has prints people's work contacts; a coordinator that does not say it says nothing of the kind.
+   */
+  workspace?: { name: string; entitlements: { service: string; feature: string }[]; printsContacts?: boolean } | null
   /** Every workspace the person is in; left out for a person in one. */
   workspaces?: WorkspaceRef[]
   /** The name of a workspace the person's access to has ended, said once. */

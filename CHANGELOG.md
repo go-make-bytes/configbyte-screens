@@ -3,6 +3,26 @@
 All notable changes to this package are recorded here. It follows [Keep a Changelog](https://keepachangelog.com/),
 and the package is consumed as a pinned git tag.
 
+## v0.19.0
+
+Built on `uibyte` `v0.21.0` (unchanged): no move of a host's own `uibyte` pin is needed. **Needs** a coordinator that
+says `workspace.printsContacts` in its identity answer, set up to name the products that print contacts; against an
+older one, or with none named, *Contacts on documents* is not offered to any company.
+
+### Changed
+
+- **Contacts on documents is offered only to a company that prints them.** A company none of whose products prints a
+  person's contacts no longer sees the block on a person's page, with its fields and its line about the person's own
+  page.
+
+### Fixed
+
+- **History says what happened to a person's contacts.** A change or a clearing of *Contacts on documents* now reads
+  in words, in Latvian and English, naming the person, or as the person's own when they wrote it; it read *changed
+  something this list has no words for yet*.
+- **A position refused for a character that cannot be seen says so.** It was said to be longer than 100 characters;
+  that sentence is now shown only for a position that is.
+
 ## v0.18.0
 
 Built on `uibyte` `v0.21.0` (unchanged): no move of a host's own `uibyte` pin is needed. **Needs** a register that
