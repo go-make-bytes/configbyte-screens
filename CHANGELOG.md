@@ -23,7 +23,8 @@ Built on `uibyte` `v0.25.0`: **move a host's own `uibyte` pin with this one.**  
   effects (stylesheets and components' styles only). Without that, a host built with Vite 8 kept the deployment area's
   stores and requests in an app that only uses the sign-in page.
 - **The phone's tab bar holds five places.** With more menu entries than that, it keeps four and a *More* that opens the
-  whole menu. A host names its four in `bar`; without it, the first four.
+  whole menu. A host names its four in `bar`; without it, the first four. *People & access* reads *People* in the bar
+  (*Cilvēki* in Latvian).
 
 ## v0.19.0
 

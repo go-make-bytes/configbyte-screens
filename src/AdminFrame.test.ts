@@ -149,9 +149,9 @@ async function render({ attach = false } = {}) {
   return { wrapper, router }
 }
 
-// The shell draws the navigation twice, beside the page and along the bottom of a
-// narrow screen, so each entry is read once.
-const sidebar = (wrapper: ReturnType<typeof mount>) => [...new Set(wrapper.findAll('nav a').map((a) => a.text()))]
+// The shell draws the navigation twice, beside the page and along the bottom of a narrow screen, where an entry may
+// carry a shorter name: the names are read from the side menu.
+const sidebar = (wrapper: ReturnType<typeof mount>) => [...new Set(wrapper.findAll('nav:not([data-testid="bottom-nav"]) a').map((a) => a.text()))]
 
 /** The sign-in buttons, one per way, by what they say. */
 const wayButtons = (wrapper: ReturnType<typeof mount>) => wrapper.findAll('[data-way]').map((b) => b.text())
@@ -328,7 +328,7 @@ describe('the admin app, signed in', () => {
     })
     const { wrapper, router } = await render()
     const bar = wrapper.get('[data-testid="bottom-nav"]')
-    expect(bar.findAll('a, button').map((place) => place.text())).toEqual(['People & access', 'Org chart', 'Staff rotas', 'Shelves', 'More'])
+    expect(bar.findAll('a, button').map((place) => place.text())).toEqual(['People', 'Org chart', 'Staff rotas', 'Shelves', 'More'])
     // The first page is Export & import, which the bar does not keep.
     expect(wrapper.get('[data-testid="bottom-more"]').attributes('aria-current')).toBe('page')
 

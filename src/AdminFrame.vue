@@ -163,7 +163,7 @@ function workspaceGroups(): NavGroup[] {
     { key: 'history', label: t(f('history')), icon: 'clock', linkProps: { to: { name: HISTORY } } },
   ]
   if (registerRuns.value) {
-    shared.push({ key: 'people-access', label: t(f('peopleAccess')), icon: 'people', linkProps: { to: { name: PEOPLE_ACCESS } } })
+    shared.push({ key: 'people-access', label: t(f('peopleAccess')), barLabel: t(f('peopleAccessBar')), icon: 'people', linkProps: { to: { name: PEOPLE_ACCESS } } })
   }
   const out: NavGroup[] = [{ key: 'configbyte-workspace', label: t(f('shell.workspace')), items: shared }]
 
