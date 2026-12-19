@@ -286,7 +286,9 @@ Each list is read once a visit, and an act reads again only the list it changed.
   `https://` or `http://`; anything else is told as a sign-in that did not start.
 - **What a tab keeps.** Its session storage holds the address to return to and the mark that the tab is a sign-in tab,
   and nothing else. No name, personal code, company, product or answer of the area is written to any storage, log line
-  or address.
+  or address. Vue Router keeps a key of its own there, `vue-router:scroll`, an empty record as long as the host's
+  router sets no `scrollBehavior`; with one, it holds scroll positions keyed by each page's path, a company's id among
+  them.
 - **Refusals.** A sign-in that is not the strongest (`err:session:assuranceTooLow`) leads to the closing page the app
   already has; any other `403` drops the page, says the person is no longer a deployment admin and reads who is signed
   in again. No sentence of a service is drawn as it came: a part of a starting file that its owner refused is said in
@@ -309,8 +311,8 @@ language. When the list cannot tell, the first.
 Pin a tag, and the same `uibyte` tag the screens are built on:
 
 ```json
-"configbyte-screens": "github:go-make-bytes/configbyte-screens#v0.15.2",
-"uibyte": "github:gmb-lib/uibyte#v0.19.0"
+"configbyte-screens": "github:go-make-bytes/configbyte-screens#v0.20.0",
+"uibyte": "github:gmb-lib/uibyte#v0.25.0"
 ```
 
 Move both pins together, then read the result back with `npm ls uibyte`: one copy.
@@ -330,7 +332,7 @@ optimizeDeps: { exclude: ['uibyte', 'configbyte-screens'] },
 @source "../node_modules/configbyte-screens/src";
 ```
 
-Peers the host provides: Vue 3, Vue Router 4, Pinia 2 and vue-i18n 11 (Composition API).
+Peers the host provides: Vue 3, Vue Router 5, Pinia 4 and vue-i18n 11.5 or newer (Composition API).
 
 The admin app's entry, in the host:
 
@@ -406,6 +408,7 @@ Every text is a **message key in the host's own translator**, so it reads in the
 | `carries` | the Export card's lines, in order, each naming the section it describes; a line shows only when the deployment runs that section |
 | `never` | the Export card's last line: what the file never carries |
 | `entries` | the host's own admin screens: a label, the route it opens, the section whose owner serves it, and optionally the `group` it sits in, its `icon`, and `locked` for a subject the workspace lacks |
+| `bar` | the keys of up to four menu entries the phone's tab bar keeps when there are more than it holds, the rest under *More*; the screens' own count (`export-import`, `history`, `people-access`). Absent, the first four |
 | `register` | the section of the membership register; People & access and its History filter show only when the coordinator found it |
 | `assistants` | `true` when the deployment has assistants (each one person's own, through which they connect an AI app): People & access then has an *Assistants* tab; absent or `false`, none |
 | `roles` | how the Roles screen shows boxes: its `groups` (each a word and the starts of the permission names it gathers), the restricted `fields` the host reads from their owners, the `guard` sentence for a ticked field's box, and `settings`, the host's own choices of a role, listed under the roles |

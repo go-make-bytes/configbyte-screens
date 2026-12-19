@@ -122,8 +122,22 @@ const registerRuns = computed(() => !!options.register && session.order.includes
 const groups = computed<NavGroup[]>(() => {
   const out = configures.value ? workspaceGroups() : []
   if (session.managesDeployment) out.push(deploymentGroup())
+  const kept = new Set(options.bar)
 
-  return out
+  return out.map((group) => ({ ...group, items: group.items.map((item) => (kept.has(item.key) ? { ...item, bar: true } : item)) }))
+})
+
+/** The entry of the page shown, or of the page above it: the tab bar lights "More" when it keeps no place for it. */
+const currentKey = computed(() => {
+  const names = new Set([route.name, ...route.matched.map((record) => record.name)].filter((name) => name !== undefined))
+
+  return groups.value
+    .flatMap((group) => group.items)
+    .find((item) => {
+      const name = (item.linkProps?.to as { name?: string } | undefined)?.name
+
+      return name !== undefined && names.has(name)
+    })?.key
 })
 
 /**
@@ -149,7 +163,7 @@ function workspaceGroups(): NavGroup[] {
     { key: 'history', label: t(f('history')), icon: 'clock', linkProps: { to: { name: HISTORY } } },
   ]
   if (registerRuns.value) {
-    shared.push({ key: 'people-access', label: t(f('peopleAccess')), icon: 'people', linkProps: { to: { name: PEOPLE_ACCESS } } })
+    shared.push({ key: 'people-access', label: t(f('peopleAccess')), barLabel: t(f('peopleAccessBar')), icon: 'people', linkProps: { to: { name: PEOPLE_ACCESS } } })
   }
   const out: NavGroup[] = [{ key: 'configbyte-workspace', label: t(f('shell.workspace')), items: shared }]
 
@@ -372,6 +386,7 @@ const labels = computed<ShellLabels>(() => ({
   close: t(f('shell.close')),
   primaryNav: t(f('shell.primaryNav')),
   locked: t(f('shell.locked')),
+  more: t(f('shell.more')),
 }))
 </script>
 
@@ -415,7 +430,7 @@ const labels = computed<ShellLabels>(() => ({
       <template #mark="{ size }"><slot name="mark" :size="size" /></template>
     </FirstRun>
 
-    <AppShell v-else :groups="groups" :labels="labels" :link-component="RouterLink">
+    <AppShell v-else :groups="groups" :labels="labels" :current-key="currentKey" :link-component="RouterLink">
       <template #brand>
         <AdminBrand :name="brandName">
           <template #default="{ size }"><slot name="mark" :size="size" /></template>

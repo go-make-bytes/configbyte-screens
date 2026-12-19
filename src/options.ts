@@ -279,6 +279,12 @@ export interface AdminOptions {
   never: string
   /** The screens the host built in, in the order the sidebar lists them. */
   entries?: AdminEntry[]
+  /**
+   * The keys of up to four menu entries the phone's tab bar keeps when there are more than it holds, the rest under
+   * its "More" place; the screens' own entries count (`export-import`, `history`, `people-access`). Without it, the
+   * first four.
+   */
+  bar?: string[]
   /** Called after an import that may have changed something, so the host can re-read what it shows. */
   onApplied?: () => void
   /**
