@@ -68,7 +68,8 @@
         "close": "Aizvērt",
         "primaryNav": "Galvenā navigācija",
         "workspace": "Darbvieta",
-        "locked": "nav pieejams"
+        "locked": "nav pieejams",
+        "more": "Vairāk"
       },
       "history": "Vēsture",
       "deployment": {

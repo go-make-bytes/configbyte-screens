@@ -5,7 +5,7 @@ and the package is consumed as a pinned git tag.
 
 ## v0.20.0
 
-Built on `uibyte` `v0.25.0`: **move a host's own `uibyte` pin with this one.** **Needs a host on Vue Router 5 and Pinia 4**
+Built on `uibyte` `v0.25.0`: **move a host's own `uibyte` pin with this one.**  **Needs a host on Vue Router 5 and Pinia 4**
 (and vue-i18n 11.5 or newer); no screen, prop or word changes.
 
 ### Changed
@@ -22,6 +22,8 @@ Built on `uibyte` `v0.25.0`: **move a host's own `uibyte` pin with this one.** *
 - **A host's everyday app carries none of the admin screens' code.** The package now says which of its modules have side
   effects (stylesheets and components' styles only). Without that, a host built with Vite 8 kept the deployment area's
   stores and requests in an app that only uses the sign-in page.
+- **The phone's tab bar holds five places.** With more menu entries than that, it keeps four and a *More* that opens the
+  whole menu. A host names its four in `bar`; without it, the first four.
 
 ## v0.19.0
 

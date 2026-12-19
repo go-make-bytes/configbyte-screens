@@ -310,6 +310,33 @@ describe('the admin app, signed in', () => {
 
   // The shared screens open the first group; a host screen naming a group of its own
   // gets that group, in the order its first entry arrives.
+  it('keeps the named entries in the phone bar, the rest under More, lit on a page the bar does not keep', async () => {
+    options = {
+      ...baseOptions,
+      register: 'members',
+      bar: ['people-access', 'org', 'rota', 'shelves'],
+      sections: { ...baseOptions.sections, members: { configures: ['membership:admin'] } },
+      entries: [
+        { key: 'org', label: 'host.org', route: 'rota', section: 'members' },
+        { key: 'rota', label: 'host.rota', route: 'rota', section: 'orders' },
+        { key: 'shelves', label: 'host.shelves', route: 'shelves', section: 'stock' },
+      ],
+    }
+    stubCoordinator({
+      [`${API}/me`]: { status: 200, body: me({ orders: [], stock: [], members: ['membership:admin'] }) },
+      [`${API}/sections`]: { status: 200, body: sectionsOf('orders', 'stock', 'members') },
+    })
+    const { wrapper, router } = await render()
+    const bar = wrapper.get('[data-testid="bottom-nav"]')
+    expect(bar.findAll('a, button').map((place) => place.text())).toEqual(['People & access', 'Org chart', 'Staff rotas', 'Shelves', 'More'])
+    // The first page is Export & import, which the bar does not keep.
+    expect(wrapper.get('[data-testid="bottom-more"]').attributes('aria-current')).toBe('page')
+
+    await router.push('/shelves')
+    await settle(wrapper)
+    expect(wrapper.get('[data-testid="bottom-more"]').attributes('aria-current')).toBeUndefined()
+  })
+
   it('draws the sidebar in groups, People & access only where the membership register answered', async () => {
     options = {
       ...baseOptions,

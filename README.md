@@ -408,6 +408,7 @@ Every text is a **message key in the host's own translator**, so it reads in the
 | `carries` | the Export card's lines, in order, each naming the section it describes; a line shows only when the deployment runs that section |
 | `never` | the Export card's last line: what the file never carries |
 | `entries` | the host's own admin screens: a label, the route it opens, the section whose owner serves it, and optionally the `group` it sits in, its `icon`, and `locked` for a subject the workspace lacks |
+| `bar` | the keys of up to four menu entries the phone's tab bar keeps when there are more than it holds, the rest under *More*; the screens' own count (`export-import`, `history`, `people-access`). Absent, the first four |
 | `register` | the section of the membership register; People & access and its History filter show only when the coordinator found it |
 | `assistants` | `true` when the deployment has assistants (each one person's own, through which they connect an AI app): People & access then has an *Assistants* tab; absent or `false`, none |
 | `roles` | how the Roles screen shows boxes: its `groups` (each a word and the starts of the permission names it gathers), the restricted `fields` the host reads from their owners, the `guard` sentence for a ticked field's box, and `settings`, the host's own choices of a role, listed under the roles |

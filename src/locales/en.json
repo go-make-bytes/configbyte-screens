@@ -68,7 +68,8 @@
         "close": "Close",
         "primaryNav": "Main navigation",
         "workspace": "Workspace",
-        "locked": "not available"
+        "locked": "not available",
+        "more": "More"
       },
       "history": "History",
       "peopleAccess": "People & access",

@@ -1,6 +1,6 @@
 {
   "name": "configbyte-screens",
-  "version": "0.20.0-beta.2",
+  "version": "0.20.0-beta.3",
   "description": "The shared screens of a deployment's admin app: sign-in, the frame, and carrying a workspace's configuration out as one file and back in. They talk only to the configuration coordinator.",
   "license": "MIT",
   "type": "module",
@@ -41,7 +41,7 @@
     "vue-router": "^5.7.2"
   },
   "dependencies": {
-    "uibyte": "github:gmb-lib/uibyte#v0.25.0-beta.1"
+    "uibyte": "github:gmb-lib/uibyte#v0.25.0-beta.2"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",
