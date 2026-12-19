@@ -17,6 +17,12 @@ Built on `uibyte` `v0.25.0`: **move a host's own `uibyte` pin with this one.** *
   the host's router sets no `scrollBehavior`. A host that sets one stores each page's path there, a company's id among
   them.
 
+### Fixed
+
+- **A host's everyday app carries none of the admin screens' code.** The package now says which of its modules have side
+  effects (stylesheets and components' styles only). Without that, a host built with Vite 8 kept the deployment area's
+  stores and requests in an app that only uses the sign-in page.
+
 ## v0.19.0
 
 Built on `uibyte` `v0.21.0` (unchanged): no move of a host's own `uibyte` pin is needed. **Needs** a coordinator that
