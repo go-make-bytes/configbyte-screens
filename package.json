@@ -1,6 +1,6 @@
 {
   "name": "configbyte-screens",
-  "version": "0.19.0",
+  "version": "0.20.0-beta.1",
   "description": "The shared screens of a deployment's admin app: sign-in, the frame, and carrying a workspace's configuration out as one file and back in. They talk only to the configuration coordinator.",
   "license": "MIT",
   "type": "module",
@@ -31,29 +31,35 @@
     "build": "vite build"
   },
   "peerDependencies": {
-    "pinia": "^2.3.0",
+    "pinia": "^4.1.1",
     "vue": "^3.5.13",
-    "vue-i18n": "^11.1.0",
-    "vue-router": "^4.5.0"
+    "vue-i18n": "^11.5.2",
+    "vue-router": "^5.7.2"
   },
   "dependencies": {
-    "uibyte": "github:gmb-lib/uibyte#v0.21.0"
+    "uibyte": "github:gmb-lib/uibyte#v0.25.0-beta.1"
   },
   "devDependencies": {
-    "@tailwindcss/vite": "^4.0.0",
-    "@types/node": "^22.10.5",
-    "@vitejs/plugin-vue": "^5.2.1",
-    "@vue/test-utils": "^2.4.6",
-    "@vue/tsconfig": "^0.7.0",
-    "jsdom": "^25.0.1",
-    "pinia": "^2.3.0",
-    "tailwindcss": "^4.0.0",
-    "typescript": "~5.7.2",
-    "vite": "^6.0.7",
-    "vitest": "^3.2.4",
-    "vue": "^3.5.13",
-    "vue-i18n": "^11.1.0",
-    "vue-router": "^4.5.0",
-    "vue-tsc": "^3.3.8"
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^26.6.12",
+    "@vitejs/plugin-vue": "^6.1.1",
+    "@vue/test-utils": "^2.6.0",
+    "@vue/tsconfig": "^0.9.1",
+    "jsdom": "^31.3.0",
+    "pinia": "^4.1.1",
+    "tailwindcss": "^4.3.5",
+    "typescript": "~6.0.3",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2",
+    "vue": "^3.5.47",
+    "vue-i18n": "^11.5.2",
+    "vue-router": "^5.7.2",
+    "vue-tsc": "^3.4.2"
+  },
+  "overrides": {
+    "js-beautify": {
+      "editorconfig": "^4.0.1",
+      "glob": "^14.0.6"
+    }
   }
 }

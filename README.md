@@ -286,7 +286,9 @@ Each list is read once a visit, and an act reads again only the list it changed.
   `https://` or `http://`; anything else is told as a sign-in that did not start.
 - **What a tab keeps.** Its session storage holds the address to return to and the mark that the tab is a sign-in tab,
   and nothing else. No name, personal code, company, product or answer of the area is written to any storage, log line
-  or address.
+  or address. Vue Router keeps a key of its own there, `vue-router:scroll`, an empty record as long as the host's
+  router sets no `scrollBehavior`; with one, it holds scroll positions keyed by each page's path, a company's id among
+  them.
 - **Refusals.** A sign-in that is not the strongest (`err:session:assuranceTooLow`) leads to the closing page the app
   already has; any other `403` drops the page, says the person is no longer a deployment admin and reads who is signed
   in again. No sentence of a service is drawn as it came: a part of a starting file that its owner refused is said in
@@ -309,8 +311,8 @@ language. When the list cannot tell, the first.
 Pin a tag, and the same `uibyte` tag the screens are built on:
 
 ```json
-"configbyte-screens": "github:go-make-bytes/configbyte-screens#v0.15.2",
-"uibyte": "github:gmb-lib/uibyte#v0.19.0"
+"configbyte-screens": "github:go-make-bytes/configbyte-screens#v0.20.0",
+"uibyte": "github:gmb-lib/uibyte#v0.25.0"
 ```
 
 Move both pins together, then read the result back with `npm ls uibyte`: one copy.
@@ -330,7 +332,7 @@ optimizeDeps: { exclude: ['uibyte', 'configbyte-screens'] },
 @source "../node_modules/configbyte-screens/src";
 ```
 
-Peers the host provides: Vue 3, Vue Router 4, Pinia 2 and vue-i18n 11 (Composition API).
+Peers the host provides: Vue 3, Vue Router 5, Pinia 4 and vue-i18n 11.5 or newer (Composition API).
 
 The admin app's entry, in the host:
 
