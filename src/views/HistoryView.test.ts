@@ -5,7 +5,7 @@
 // does not answer named by its area.
 import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest'
 import { createI18n } from 'vue-i18n'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
@@ -608,7 +608,7 @@ describe('History', () => {
 
   it('says an answer that was not a refusal as a failure, never with what the browser said about it', async () => {
     stub({ [`${S}/members/history`]: { status: 200, body: { events: [], more: false } } })
-    const fetch = globalThis.fetch as unknown as ReturnType<typeof vi.fn>
+    const fetch = globalThis.fetch as unknown as Mock<(url: string) => Promise<Response>>
     const real = fetch.getMockImplementation()!
     fetch.mockImplementation(async (url: string) =>
       url === `${S}/members/history`

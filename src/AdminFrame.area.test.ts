@@ -135,9 +135,18 @@ const reads = (url: string) => calls.filter((c) => c.method === 'GET' && c.url =
 const arrives = (router: { currentRoute: { value: { path: string } } }, path: string) =>
   vi.waitFor(() => expect(router.currentRoute.value.path).toBe(path), { timeout: 8000 })
 const stored = (storage: Storage) => JSON.stringify({ ...storage })
+/**
+ * The router keeps a record of its own in the tab's storage. No scroll positions are saved here, so it stays empty;
+ * a saved position would be keyed by the page's path, company id and all.
+ */
+function onlyOurKeys() {
+  const allowed = ['configbyte.return', 'configbyte.sign-in-tab', 'vue-router:scroll']
+  expect(Object.keys(window.sessionStorage).every((k) => allowed.includes(k))).toBe(true)
+  expect(window.sessionStorage.getItem('vue-router:scroll') ?? '{}').toBe('{}')
+}
 /** After any flow: the tab's storage holds at most the address to return to and the sign-in tab's mark, and nothing typed. */
 function onlyWhatIsAllowed() {
-  expect(Object.keys(window.sessionStorage).every((k) => ['configbyte.return', 'configbyte.sign-in-tab'].includes(k))).toBe(true)
+  onlyOurKeys()
   expect(window.localStorage.length).toBe(0)
   const kept = stored(window.sessionStorage) + stored(window.localStorage)
   for (const value of ['Kalve Ltd', 'Ilze Bērziņa', 'Hostings Ltd', shownCode, digits, 'Anna Admin', 'Other Person']) expect(kept).not.toContain(value)
@@ -629,7 +638,7 @@ describe('Signing in again › in the middle of an act', () => {
     await settle(wrapper)
     const kept = stored(window.localStorage) + stored(window.sessionStorage) + JSON.stringify(useDeployment(pinia).$state)
     for (const value of ['Kalve Ltd', 'Ilze Bērziņa', shownCode, digits]) expect(kept).not.toContain(value)
-    expect(Object.keys(window.sessionStorage).every((k) => ['configbyte.return', 'configbyte.sign-in-tab'].includes(k))).toBe(true)
+    onlyOurKeys()
     expect(window.localStorage.length).toBe(0)
   })
 })

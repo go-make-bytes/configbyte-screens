@@ -5,7 +5,7 @@
 // again.
 import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest'
 import { createI18n } from 'vue-i18n'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
@@ -381,7 +381,7 @@ describe('People & access › the address and the head', () => {
     const gate = new Promise<void>((resolve) => {
       release = resolve
     })
-    const fetch = globalThis.fetch as unknown as ReturnType<typeof vi.fn>
+    const fetch = globalThis.fetch as unknown as Mock<(url: string, init?: RequestInit) => Promise<Response>>
     const real = fetch.getMockImplementation()!
     fetch.mockImplementation((url: string, init?: RequestInit) => (url.startsWith(W2) ? gate.then(() => real(url, init)) : real(url, init)))
     const { wrapper } = await render({ pinia: first.pinia, tenant: 'W-2' })
@@ -407,7 +407,7 @@ describe('People & access › the address and the head', () => {
     const slow = new Promise<void>((resolve) => {
       late = resolve
     })
-    const next = globalThis.fetch as unknown as ReturnType<typeof vi.fn>
+    const next = globalThis.fetch as unknown as Mock<(url: string, init?: RequestInit) => Promise<Response>>
     const base = next.getMockImplementation()!
     next.mockImplementation((url: string, init?: RequestInit) => (url.startsWith(T) ? slow.then(() => base(url, init)) : base(url, init)))
     const third = await render({ pinia: first.pinia, tenant: 'W-1' })
