@@ -30,7 +30,6 @@ interface Call {
   method: string
   url: string
   body: string
-  csrf: string
 }
 
 const hostWords = {
@@ -96,8 +95,7 @@ function stubCoordinator(answers: Record<string, Reply | Reply[]>) {
   vi.stubGlobal(
     'fetch',
     vi.fn().mockImplementation(async (url: string, init?: RequestInit) => {
-      const headers = (init?.headers ?? {}) as Record<string, string>
-      calls.push({ method: init?.method ?? 'GET', url, body: typeof init?.body === 'string' ? init.body : '', csrf: headers['X-CSRF-Token'] ?? '' })
+      calls.push({ method: init?.method ?? 'GET', url, body: typeof init?.body === 'string' ? init.body : '' })
       const queue = routes[url] ?? [{ status: 404, body: {} }]
       const reply = queue.length > 1 ? queue.shift()! : queue[0]!
       if (reply === 'unanswered') throw new TypeError('Failed to fetch')
@@ -167,7 +165,6 @@ const clickButton = async (wrapper: ReturnType<typeof mount>, text: string) => {
 }
 
 beforeEach(() => {
-  document.cookie = 'configbyte_csrf=tok-1'
   document.documentElement.lang = ''
   window.history.replaceState({}, '', '/')
   options = baseOptions
@@ -217,7 +214,6 @@ describe('the admin app, signed out', () => {
     await click(wrapper, '[data-way="webEid"]')
     const start = calls.find((c) => c.url.endsWith('/login/start'))!
     expect(JSON.parse(start.body)).toEqual({ method: 'webEid' })
-    expect(start.csrf).toBe('tok-1')
     expect(assign).toHaveBeenCalledWith('https://auth.example.test/authorize?acr_values=webEid')
     expect(calls.some((c) => c.url.includes('/login/webeid/'))).toBe(false)
   })
@@ -230,7 +226,6 @@ describe('the admin app, signed out', () => {
     expect(start.method).toBe('POST')
     // The way the person chose is named, so the authority goes straight to it.
     expect(JSON.parse(start.body)).toEqual({ method: 'upstream' })
-    expect(start.csrf).toBe('tok-1')
     expect(wrapper.get('[role="alert"]').text()).toBe('The sign-in could not be completed. Try again.')
   })
 
@@ -429,7 +424,7 @@ describe('the admin app, signed in', () => {
     expect(document.title).toBe('Kalns — administrēšana')
   })
 
-  it('signs out with the anti-forgery token, and says so on the sign-in page', async () => {
+  it('signs out, and says so on the sign-in page', async () => {
     stubCoordinator({
       [`${API}/me`]: { status: 200, body: me({ orders: ['orders/setup:import'] }) },
       [`${API}/sections`]: { status: 200, body: sectionsOf('orders') },
@@ -439,7 +434,6 @@ describe('the admin app, signed in', () => {
     await clickButton(wrapper, 'Sign out')
     const out = calls.find((c) => c.url.endsWith('/logout'))!
     expect(out.method).toBe('POST')
-    expect(out.csrf).toBe('tok-1')
     expect(wrapper.get('h1').text()).toBe('Sign in to the admin app')
     expect(wrapper.get('[role="status"]').text()).toContain('You are signed out of the admin app.')
   })
@@ -567,8 +561,8 @@ describe("the admin app, the person's own language", () => {
     // The coordinator has not answered yet, and the page already reads in Latvian.
     expect(sidebar(wrapper)[0]).toBe('Eksports un imports')
     expect(globe(wrapper).props('modelValue')).toBe('lv')
-    expect(calls.filter((c) => c.url === language).map((c) => [c.method, JSON.parse(c.body), c.csrf])).toEqual([
-      ['PUT', { language: 'lv' }, 'tok-1'],
+    expect(calls.filter((c) => c.url === language).map((c) => [c.method, JSON.parse(c.body)])).toEqual([
+      ['PUT', { language: 'lv' }],
     ])
 
     put.release()

@@ -113,7 +113,6 @@ const area = ['Companies', 'Deployment admins']
 const workspace = ['Export & import', 'History', 'Staff rotas', 'Shelves']
 
 beforeEach(() => {
-  document.cookie = 'configbyte_csrf=tok-1'
   window.history.replaceState({}, '', '/')
   window.sessionStorage.clear()
 })

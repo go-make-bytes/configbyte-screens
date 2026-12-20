@@ -158,7 +158,6 @@ const typed = ['Ilze Bērziņa', shownCode, digits]
 const stored = (storage: Storage) => JSON.stringify({ ...storage })
 
 beforeEach(() => {
-  document.cookie = 'configbyte_csrf=tok-1'
   window.localStorage.clear()
   window.sessionStorage.clear()
 })

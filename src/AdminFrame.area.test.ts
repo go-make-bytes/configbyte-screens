@@ -153,7 +153,6 @@ function onlyWhatIsAllowed() {
 }
 
 beforeEach(() => {
-  document.cookie = 'configbyte_csrf=tok-1'
   window.localStorage.clear()
   window.sessionStorage.clear()
   window.history.replaceState({}, '', '/')

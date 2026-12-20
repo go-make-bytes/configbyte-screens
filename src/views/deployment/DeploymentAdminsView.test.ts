@@ -127,7 +127,6 @@ const confirmRemove = (wrapper: W, id: string) =>
 const off = (wrapper: W, id: string) => (wrapper.get(`[data-act="remove-${id}"]`).element as HTMLButtonElement).disabled
 
 beforeEach(() => {
-  document.cookie = 'configbyte_csrf=tok-1'
   window.localStorage.clear()
   window.sessionStorage.clear()
 })

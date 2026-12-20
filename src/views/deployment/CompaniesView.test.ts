@@ -123,7 +123,6 @@ const arrives = (router: { currentRoute: { value: { path: string } } }, path: st
 const reads = (part: string) => calls.filter((c) => c.method === 'GET' && c.url === `${AREA}/${part}`).length
 
 beforeEach(() => {
-  document.cookie = 'configbyte_csrf=tok-1'
 })
 afterEach(() => {
   vi.unstubAllGlobals()
