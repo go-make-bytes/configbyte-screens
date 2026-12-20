@@ -144,7 +144,6 @@ let assign = vi.fn()
 let reload = vi.fn()
 
 beforeEach(() => {
-  document.cookie = 'configbyte_csrf=tok-1'
   window.history.replaceState({}, '', '/')
   forgetOpenedWorkspace()
   assign = vi.fn()

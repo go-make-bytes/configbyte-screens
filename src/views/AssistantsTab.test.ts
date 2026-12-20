@@ -20,7 +20,6 @@ interface Call {
   method: string
   url: string
   body: unknown
-  csrf: string
 }
 
 const R = '/api/configbyte/v1/sections/members'
@@ -118,8 +117,7 @@ function stub(extra: Record<string, Reply | Reply[]> = {}, base: { members?: unk
     'fetch',
     vi.fn().mockImplementation(async (url: string, init?: RequestInit) => {
       const method = init?.method ?? 'GET'
-      const headers = (init?.headers ?? {}) as Record<string, string>
-      calls.push({ method, url, body: typeof init?.body === 'string' ? JSON.parse(init.body) : undefined, csrf: headers['X-CSRF-Token'] ?? '' })
+      calls.push({ method, url, body: typeof init?.body === 'string' ? JSON.parse(init.body) : undefined })
       const queue = answers[`${method} ${url}`] ?? [{ status: 404, body: { code: 'err:test:noSuchRoute' } }]
       const reply = queue.length > 1 ? queue.shift()! : queue[0]!
 
@@ -181,7 +179,6 @@ const writes = () => calls.filter((c) => c.method !== 'GET')
 const said = (wrapper: W) => norm(wrapper.get('[data-said]').text())
 
 beforeEach(() => {
-  document.cookie = 'configbyte_csrf=tok-1'
 })
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -302,7 +299,7 @@ describe('People & access › Assistants: adding one', () => {
     await form.get('[data-assistant="for"]').setValue('m-anna')
     await s.wrapper.get('[data-act="assistant-add"]').trigger('click')
     await settle(s.wrapper)
-    expect(writes()).toEqual([{ method: 'POST', url: `${T}/assistants`, body: { name: 'Assistant 1', person: 'm-anna' }, csrf: 'tok-1' }])
+    expect(writes()).toEqual([{ method: 'POST', url: `${T}/assistants`, body: { name: 'Assistant 1', person: 'm-anna' } }])
     expect(s.router.currentRoute.value.params.id).toBe('a9')
     expect(said(s.wrapper)).toBe(
       'Assistant 1 was added for Anna Kalniņa, with the role «Assistant», which this workspace now has (on Roles). Anna connects their AI app to it by signing in at the app.',
@@ -348,7 +345,7 @@ describe('People & access › Assistants: adding one', () => {
     await s.wrapper.get('[data-block="assistant-add"] input').setValue('y'.repeat(100))
     await s.wrapper.get('[data-act="assistant-add"]').trigger('click')
     await settle(s.wrapper)
-    expect(writes()).toEqual([{ method: 'POST', url: `${T}/assistants`, body: { name: 'y'.repeat(100), person: 'm-juris' }, csrf: 'tok-1' }])
+    expect(writes()).toEqual([{ method: 'POST', url: `${T}/assistants`, body: { name: 'y'.repeat(100), person: 'm-juris' } }])
 
     await s.router.push('/people/assistants')
     await settle(s.wrapper)
@@ -387,7 +384,7 @@ describe('People & access › Assistants: one open', () => {
     await field.setValue('Site log')
     await s.wrapper.get('[data-act="assistant-rename"]').trigger('click')
     await settle(s.wrapper)
-    expect(writes()).toEqual([{ method: 'PUT', url: `${T}/assistants/a1/name`, body: { name: 'Site log' }, csrf: 'tok-1' }])
+    expect(writes()).toEqual([{ method: 'PUT', url: `${T}/assistants/a1/name`, body: { name: 'Site log' } }])
     expect(said(s.wrapper)).toBe('Assistant 1 is now called «Site log». Every line it made shows the new name.')
     expect(s.wrapper.get('[data-panel="assistant"] h3').text()).toBe('Site log')
 
@@ -411,8 +408,8 @@ describe('People & access › Assistants: one open', () => {
     await s.wrapper.get('[aria-label="Take «Assistant» away"]').trigger('click')
     await settle(s.wrapper)
     expect(writes()).toEqual([
-      { method: 'POST', url: `${R}/users/a1/roles?tenant=W-1`, body: { roleId: 'r-guest' }, csrf: 'tok-1' },
-      { method: 'DELETE', url: `${R}/users/a1/roles?roleId=r-asst&tenant=W-1`, body: undefined, csrf: 'tok-1' },
+      { method: 'POST', url: `${R}/users/a1/roles?tenant=W-1`, body: { roleId: 'r-guest' } },
+      { method: 'DELETE', url: `${R}/users/a1/roles?roleId=r-asst&tenant=W-1`, body: undefined },
     ])
   })
 
@@ -441,7 +438,7 @@ describe('People & access › Assistants: one open', () => {
     await settle(s.wrapper)
     await button(s.wrapper, 'Sign it out')!.trigger('click')
     await settle(s.wrapper)
-    expect(writes()).toEqual([{ method: 'DELETE', url: `${apps('A1')}/c1`, body: undefined, csrf: 'tok-1' }])
+    expect(writes()).toEqual([{ method: 'DELETE', url: `${apps('A1')}/c1`, body: undefined }])
     expect(said(s.wrapper)).toMatch(/^The Claude Code connected 30 Oct, \d\d:\d\d was signed out\. It stopped at once\.$/)
     expect(s.wrapper.findAll('[data-app="c1"]')).toHaveLength(0)
     expect(s.wrapper.findAll('[data-app="c2"]')).toHaveLength(1)

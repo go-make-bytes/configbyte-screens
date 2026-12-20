@@ -581,11 +581,9 @@ carry the signed-out sentence across a sign-out that ends at the authority; `way
 
 ## What it calls
 
-Everything goes to the coordinator, same-origin, under `/api/configbyte/v1`, with its session cookie. Every
-`POST`, `PUT` and `DELETE` echoes the anti-forgery token from the coordinator's `__Host-configbyte_csrf` cookie in
-`X-CSRF-Token`; on an https page only that name is read, so a copy another host planted under the plain name is
-never echoed. A page over plain http falls back to `configbyte_csrf` (a development coordinator). Needs configbyte
-with the `__Host-` cookies.
+Everything goes to the coordinator, same-origin, under `/api/configbyte/v1`, with its session cookie. A change
+carries no token: the coordinator refuses one a page of another origin sent. Needs configbyte 0.5.0 or later: an
+older one asks every change for an anti-forgery token these screens no longer send.
 
 | Method | Path | For |
 |---|---|---|

@@ -1,13 +1,12 @@
 // Reading where a refusal points instead, from the Link header it carries; and a read
 // answered "not signed in", the sign-in ending, which whoever listens is told of —
-// not a refusal, not a failure, not a change. And the anti-forgery token a change
-// echoes: the coordinator's own __Host- cookie, never a copy another host planted.
+// not a refusal, not a failure, not a change. And what a change
+// carries: no anti-forgery token.
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import {
   ApiError,
   ASSURANCE_TOO_LOW,
-  csrfFrom,
   del,
   get,
   isAssuranceTooLow,
@@ -145,18 +144,21 @@ describe('the refusals of the deployment’s area', () => {
   })
 })
 
-describe('the anti-forgery token a change echoes', () => {
-  it.each([
-    ['over https, the __Host- cookie beside a planted plain one listed first', 'configbyte_csrf=planted; __Host-configbyte_csrf=own', true, 'own'],
-    ['over https, only a planted plain one', 'configbyte_csrf=planted', true, ''],
-    ['over https, only a planted __Secure- one', '__Secure-configbyte_csrf=planted', true, ''],
-    ['over https, a miscapitalised __Host- one', '__host-configbyte_csrf=planted', true, ''],
-    ['over plain http, the plain one a development edge sets', 'configbyte_csrf=tok', false, 'tok'],
-    ['over plain http, the __Host- one before the plain', 'configbyte_csrf=planted; __Host-configbyte_csrf=own', false, 'own'],
-    ['over https, a planted name led by a no-break space, listed first', '\u00a0__Host-configbyte_csrf=planted; __Host-configbyte_csrf=own', true, 'own'],
-    ['over https, only a planted name led by a no-break space', '\u00a0__Host-configbyte_csrf=planted', true, ''],
-    ['no cookie', '', true, ''],
-  ])('%s', (_case, cookies, secure, want) => {
-    expect(csrfFrom(cookies, secure)).toBe(want)
+describe('what a change carries', () => {
+  it('sends no anti-forgery token, whatever cookie the page holds', async () => {
+    document.cookie = 'configbyte_csrf=held-from-before'
+    const sent: Record<string, string>[] = []
+    vi.stubGlobal('fetch', vi.fn(async (_url: string, init: RequestInit) => {
+      sent.push((init.headers ?? {}) as Record<string, string>)
+      return new Response('{}', { status: 200, headers: { 'Content-Type': 'application/json' } })
+    }))
+
+    await post('/x', {})
+    await put('/x', {})
+    await del('/x')
+    await postText('/x', '{}')
+
+    expect(sent).toHaveLength(4)
+    for (const headers of sent) expect(Object.keys(headers)).not.toContain('X-CSRF-Token')
   })
 })

@@ -3,6 +3,14 @@
 All notable changes to this package are recorded here. It follows [Keep a Changelog](https://keepachangelog.com/),
 and the package is consumed as a pinned git tag.
 
+## v0.21.0
+
+**Before you deploy:** configbyte v0.5.0 goes first, or together with the application built on this release: an
+older one refuses every change these screens make.
+
+- **No anti-forgery token is read or sent.** The coordinator refuses a change that another origin's page sent.
+  `csrfFrom` is gone.
+
 ## v0.20.0
 
 Built on `uibyte` `v0.25.0`: **move a host's own `uibyte` pin with this one.**  **Needs a host on Vue Router 5 and Pinia 4**

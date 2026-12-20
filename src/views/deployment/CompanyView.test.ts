@@ -21,7 +21,6 @@ interface Call {
   method: string
   url: string
   body: unknown
-  csrf: string
 }
 
 const AREA = '/api/configbyte/v1/deployment'
@@ -92,8 +91,7 @@ function stub(extra: Record<string, Reply | Reply[]> = {}) {
     'fetch',
     vi.fn().mockImplementation(async (url: string, init?: RequestInit) => {
       const method = init?.method ?? 'GET'
-      const headers = (init?.headers ?? {}) as Record<string, string>
-      calls.push({ method, url, body: typeof init?.body === 'string' ? JSON.parse(init.body) : undefined, csrf: headers['X-CSRF-Token'] ?? '' })
+      calls.push({ method, url, body: typeof init?.body === 'string' ? JSON.parse(init.body) : undefined })
       const queue = answers[`${method} ${url}`] ?? [{ status: 404, body: {} }]
       const reply = queue.length > 1 ? queue.shift()! : queue[0]!
       if (reply.status === 0) throw new TypeError('Failed to fetch')
@@ -166,7 +164,6 @@ async function show(wrapper: W) {
 }
 
 beforeEach(() => {
-  document.cookie = 'configbyte_csrf=tok-1'
   window.localStorage.clear()
   window.sessionStorage.clear()
 })
@@ -322,7 +319,7 @@ describe('A company › the products', () => {
     const { wrapper } = await render()
     await box(wrapper, 'ledger').setValue(true)
     await settle(wrapper)
-    expect(writes()).toEqual([{ method: 'PUT', url: `${C}/products/ledger`, body: undefined, csrf: 'tok-1' }])
+    expect(writes()).toEqual([{ method: 'PUT', url: `${C}/products/ledger`, body: undefined }])
     expect(reads(C)).toBe(2)
     expect(reads(`${AREA}/products`)).toBe(1)
     expect(reads(`${AREA}/configurations`)).toBe(1)
@@ -354,7 +351,7 @@ describe('A company › the products', () => {
     await settle(wrapper)
     await button(wrapper, 'Take it').trigger('click')
     await settle(wrapper)
-    expect(writes()).toEqual([{ method: 'DELETE', url: `${C}/products/extras`, body: undefined, csrf: 'tok-1' }])
+    expect(writes()).toEqual([{ method: 'DELETE', url: `${C}/products/extras`, body: undefined }])
     expect(reads(C)).toBe(2)
     expect(reads(`${AREA}/products`)).toBe(1)
     expect(checked(wrapper, 'extras')).toBe(false)
@@ -481,7 +478,7 @@ describe('A company › its administrators', () => {
     await wrapper.get('#company-invite-code').setValue(shownCode)
     await wrapper.get('[data-act="invite"]').trigger('click')
     await settle(wrapper)
-    expect(writes()).toEqual([{ method: 'POST', url: `${C}/administrators`, body: { displayName: 'Ilmārs Tests', identityCode: shownCode, country: 'LV' }, csrf: 'tok-1' }])
+    expect(writes()).toEqual([{ method: 'POST', url: `${C}/administrators`, body: { displayName: 'Ilmārs Tests', identityCode: shownCode, country: 'LV' } }])
     // The names are not read again by themselves: the list closes, the company is read again, and the press shows them.
     expect(reads(`${C}/administrators`)).toBe(1)
     expect(wrapper.find('[data-list="administrators"]').exists()).toBe(false)
@@ -561,7 +558,7 @@ describe('A company › its administrators', () => {
     await settle(wrapper)
     await button(wrapper, 'Remove').trigger('click')
     await settle(wrapper)
-    expect(writes()).toEqual([{ method: 'DELETE', url: `${C}/administrators/u1`, body: undefined, csrf: 'tok-1' }])
+    expect(writes()).toEqual([{ method: 'DELETE', url: `${C}/administrators/u1`, body: undefined }])
     expect(reads(`${C}/administrators`)).toBe(1)
     expect(wrapper.find('[data-list="administrators"]').exists()).toBe(false)
     expect(wrapper.get('[data-count="administrators"]').text()).toBe('1')
@@ -653,7 +650,7 @@ describe('A company › its starting configuration', () => {
     await wrapper.get('[data-block="starting-configuration"] select').setValue('office-work')
     await wrapper.get('[data-act="apply-file"]').trigger('click')
     await settle(wrapper)
-    expect(writes()).toEqual([{ method: 'POST', url: `${C}/configuration`, body: { startsFrom: 'office-work' }, csrf: 'tok-1' }])
+    expect(writes()).toEqual([{ method: 'POST', url: `${C}/configuration`, body: { startsFrom: 'office-work' } }])
     const band = wrapper.get('[data-block="configuration"]')
     expect(band.attributes('data-outcome')).toBe('applied')
     expect(band.text()).toContain('«metal-fabrication» is applied to «Kalve Ltd».')

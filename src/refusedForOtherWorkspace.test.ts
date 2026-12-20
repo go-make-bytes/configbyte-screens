@@ -109,7 +109,6 @@ let told = vi.fn()
 const stops: (() => void)[] = []
 
 beforeEach(() => {
-  document.cookie = 'configbyte_csrf=tok-1'
   setActivePinia(createPinia())
   forgetOpenedWorkspace()
   told = vi.fn()

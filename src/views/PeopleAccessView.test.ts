@@ -23,7 +23,6 @@ interface Call {
   method: string
   url: string
   body: unknown
-  csrf: string
 }
 
 const R = '/api/configbyte/v1/sections/members'
@@ -162,8 +161,7 @@ function stub(extra: Record<string, Reply | Reply[]> = {}, people: unknown[] = m
     'fetch',
     vi.fn().mockImplementation(async (url: string, init?: RequestInit) => {
       const method = init?.method ?? 'GET'
-      const headers = (init?.headers ?? {}) as Record<string, string>
-      calls.push({ method, url, body: typeof init?.body === 'string' ? JSON.parse(init.body) : undefined, csrf: headers['X-CSRF-Token'] ?? '' })
+      calls.push({ method, url, body: typeof init?.body === 'string' ? JSON.parse(init.body) : undefined })
       const queue = answers[`${method} ${url}`] ?? [{ status: 404, body: { code: 'err:test:noSuchRoute' } }]
       const reply = queue.length > 1 ? queue.shift()! : queue[0]!
 
@@ -264,7 +262,6 @@ const choice = (wrapper: W, label: string) => wrapper.findAll('[role="radio"]').
 const range = (wrapper: W) => norm(wrapper.get('nav[aria-label="Pages"] > span').text())
 
 beforeEach(() => {
-  document.cookie = 'configbyte_csrf=tok-1'
 })
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -631,7 +628,7 @@ describe('People & access › Users', () => {
     const s = await render({ url: '/people/users/m2' })
     await s.wrapper.get('[data-act="user-type"]').setValue('t-clerk')
     await settle(s.wrapper)
-    expect(writes()).toEqual([{ method: 'PUT', url: `${T}/users/m2/user-type`, body: { userTypeId: 't-clerk' }, csrf: 'tok-1' }])
+    expect(writes()).toEqual([{ method: 'PUT', url: `${T}/users/m2/user-type`, body: { userTypeId: 't-clerk' } }])
     expect(s.wrapper.get('[data-said="said"]').text()).toBe("Jānis New's user type is now «Clerk».")
     expect([reads('/access'), reads('/roles'), reads('/user-types')]).toEqual([2, 1, 1])
   })
@@ -645,7 +642,7 @@ describe('People & access › Users', () => {
     // A role already held is shown, and cannot be chosen again.
     await s.wrapper.get('[data-act="give-role"]').setValue('r1')
     await settle(s.wrapper)
-    expect(writes()[0]).toEqual({ method: 'POST', url: `${R}/users/m2/roles?tenant=W-1`, body: { roleId: 'r1' }, csrf: 'tok-1' })
+    expect(writes()[0]).toEqual({ method: 'POST', url: `${R}/users/m2/roles?tenant=W-1`, body: { roleId: 'r1' } })
     expect(s.wrapper.get('[data-said="said"]').text()).toBe('Jānis New now holds «Picker».')
 
     await go(s, '/people/users/m4')
@@ -687,7 +684,7 @@ describe('People & access › Users', () => {
     expect(wrapper.get('[role="group"]:not([aria-label])').text()).toContain('Kārlis Picker can no longer sign in to this workspace')
     await button(wrapper, 'Take it away').trigger('click')
     await settle(wrapper)
-    expect(writes()).toEqual([{ method: 'DELETE', url: `${R}/users/m4?tenant=W-1`, body: undefined, csrf: 'tok-1' }])
+    expect(writes()).toEqual([{ method: 'DELETE', url: `${R}/users/m4?tenant=W-1`, body: undefined }])
     expect(wrapper.get('[data-said="said"]').text()).toBe('Kārlis Picker has no access any more.')
     expect([reads('/access'), reads('/roles'), reads('/user-types')]).toEqual([2, 1, 1])
   })
@@ -843,7 +840,7 @@ describe('People & access › Roles', () => {
     await wrapper.get('[data-act="save-role"]').trigger('click')
     await settle(wrapper)
     expect(writes()).toEqual([
-      { method: 'PUT', url: `${T}/roles/r1/permissions`, body: { permissions: ['orders/order:archive', 'orders/order:view', 'other/thing:do'] }, csrf: 'tok-1' },
+      { method: 'PUT', url: `${T}/roles/r1/permissions`, body: { permissions: ['orders/order:archive', 'orders/order:view', 'other/thing:do'] } },
     ])
     expect(wrapper.get('[data-said="said"]').text()).toBe('The role was saved.')
     // Only the roles are read again: the name did not change.
@@ -856,13 +853,13 @@ describe('People & access › Roles', () => {
     await wrapper.get('#role-for').setValue('Does more')
     await wrapper.get('[data-act="save-role"]').trigger('click')
     await settle(wrapper)
-    expect(writes()).toEqual([{ method: 'PUT', url: `${T}/roles/r2`, body: { name: 'Worker', description: 'Does more' }, csrf: 'tok-1' }])
+    expect(writes()).toEqual([{ method: 'PUT', url: `${T}/roles/r2`, body: { name: 'Worker', description: 'Does more' } }])
     expect([reads('/access'), reads('/roles')]).toEqual([1, 2])
 
     await wrapper.get('#role-name').setValue('Hand')
     await wrapper.get('[data-act="save-role"]').trigger('click')
     await settle(wrapper)
-    expect(writes()[1]).toEqual({ method: 'PUT', url: `${T}/roles/r2`, body: { name: 'Hand', description: 'Does more' }, csrf: 'tok-1' })
+    expect(writes()[1]).toEqual({ method: 'PUT', url: `${T}/roles/r2`, body: { name: 'Hand', description: 'Does more' } })
     expect([reads('/access'), reads('/roles')]).toEqual([2, 3])
   })
 
@@ -1142,7 +1139,7 @@ describe('People & access › User types', () => {
     const s = await render({ url: '/people/user-types/t-lead' })
     await s.wrapper.get('[data-act="delete-type"]').trigger('click')
     await settle(s.wrapper)
-    expect(writes()).toEqual([{ method: 'DELETE', url: `${T}/user-types/t-lead`, body: undefined, csrf: 'tok-1' }])
+    expect(writes()).toEqual([{ method: 'DELETE', url: `${T}/user-types/t-lead`, body: undefined }])
     expect(s.router.currentRoute.value.path).toBe('/people/user-types')
     expect(s.wrapper.get('[data-said="said"]').text()).toBe('The user type was deleted.')
     expect([reads('/access'), reads('/roles'), reads('/user-types')]).toEqual([1, 1, 2])
@@ -1177,7 +1174,7 @@ describe('People & access › User types', () => {
     await s.wrapper.get('[data-act="save-type"]').trigger('click')
     await settle(s.wrapper)
     expect(writes()).toEqual([
-      { method: 'POST', url: `${T}/user-types`, body: { name: 'Office', description: '', permissions: ['orders/order:create'] }, csrf: 'tok-1' },
+      { method: 'POST', url: `${T}/user-types`, body: { name: 'Office', description: '', permissions: ['orders/order:create'] } },
     ])
     expect(s.router.currentRoute.value.path).toBe('/people/user-types/t-new')
     expect(s.wrapper.get('[data-said="said"]').text()).toBe('The user type was saved.')
@@ -1203,7 +1200,7 @@ describe('People & access › User types', () => {
     const { wrapper } = await render({ url: '/people/user-types' })
     await wrapper.get('#corporate-login').setValue('t-floor')
     await settle(wrapper)
-    expect(writes()).toEqual([{ method: 'PUT', url: `${T}/corporate-login-default`, body: { userTypeId: 't-floor' }, csrf: 'tok-1' }])
+    expect(writes()).toEqual([{ method: 'PUT', url: `${T}/corporate-login-default`, body: { userTypeId: 't-floor' } }])
     expect(wrapper.get('[data-said="said"]').text()).toBe('Saved: people arriving through the corporate login get this from now on.')
     expect([reads('/access'), reads('/roles'), reads('/user-types')]).toEqual([1, 1, 2])
   })
@@ -1308,7 +1305,7 @@ describe('People & access › how people sign in, and what is noted about them',
 
     await s.wrapper.get('[data-act="reveal-code"]').trigger('click')
     await settle(s.wrapper)
-    expect(writes()).toEqual([{ method: 'POST', url: `${T}/users/c1/identity-code`, body: undefined, csrf: 'tok-1' }])
+    expect(writes()).toEqual([{ method: 'POST', url: `${T}/users/c1/identity-code`, body: undefined }])
     expect(shownIn(s.wrapper)).toBe(shownCode)
     expect(s.wrapper.get('[data-act="reveal-code"]').text()).toBe('Hide')
     expect(s.wrapper.get('[data-block="way"]').text()).toContain('Showing it is recorded by the access audit service.')
@@ -1446,7 +1443,7 @@ describe('People & access › how people sign in, and what is noted about them',
     await area.setValue('Gone from the list.')
     await wrapper.get('[data-act="save-note"]').trigger('click')
     await settle(wrapper)
-    expect(writes()).toEqual([{ method: 'PUT', url: `${T}/users/n1/note`, body: { note: 'Gone from the list.' }, csrf: 'tok-1' }])
+    expect(writes()).toEqual([{ method: 'PUT', url: `${T}/users/n1/note`, body: { note: 'Gone from the list.' } }])
     // Said once, under the note, and not again at the foot of the panel.
     expect(wrapper.findAll('[data-said]')).toHaveLength(1)
     expect(wrapper.get('[data-block="note"] [data-said="said"]').text()).toBe('The note was saved.')
@@ -1529,7 +1526,7 @@ describe('People & access › how people sign in, and what is noted about them',
       await saveButton(wrapper).trigger('click')
       await settle(wrapper)
       expect(writes()).toEqual([
-        { method: 'PUT', url: `${T}/users/n1/contacts`, body: { position: 'Lead', phone: '+371 20 000 002', email: 'lead@mail.example' }, csrf: 'tok-1' },
+        { method: 'PUT', url: `${T}/users/n1/contacts`, body: { position: 'Lead', phone: '+371 20 000 002', email: 'lead@mail.example' } },
       ])
       expect(wrapper.findAll('[data-said]')).toHaveLength(1)
       expect(wrapper.get('[data-block="contacts"] [data-said="said"]').text()).toBe('The contacts were saved.')
@@ -1719,7 +1716,7 @@ describe('People & access › how people sign in, and what is noted about them',
     await s.wrapper.get('#invite-code').setValue(shownCode)
     await button(s.wrapper, 'Invite').trigger('click')
     await settle(s.wrapper)
-    expect(writes()).toEqual([{ method: 'POST', url: `${T}/people`, body: { displayName: 'Ilmārs Tests', identityCode: shownCode, country: 'LV' }, csrf: 'tok-1' }])
+    expect(writes()).toEqual([{ method: 'POST', url: `${T}/people`, body: { displayName: 'Ilmārs Tests', identityCode: shownCode, country: 'LV' } }])
     expect(s.wrapper.get('[data-said="said"]').text()).toBe('Invited. Ilmārs Tests’s row says invited, not signed in yet until their first card sign-in.')
     expect(s.wrapper.find('[data-block="invite"]').exists()).toBe(false)
     expect(reads('/access')).toBe(2)
