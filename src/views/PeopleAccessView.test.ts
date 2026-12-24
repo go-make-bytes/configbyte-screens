@@ -918,6 +918,8 @@ describe('People & access › Roles', () => {
     await s.wrapper.get('[data-act="delete-role"]').trigger('click')
     await settle(s.wrapper)
     expect(s.wrapper.get('[data-said="refused"]').text()).toBe('«Picker» is held by 1 person. Take it from them first.')
+    // The name typed was refused, so it is still unsaved: it is given up before another role is opened.
+    await s.wrapper.get('[data-act="cancel-role"]').trigger('click')
     await go(s, '/people/roles/r3')
     await s.wrapper.get('[data-act="delete-role"]').trigger('click')
     await settle(s.wrapper)

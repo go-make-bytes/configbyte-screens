@@ -3,6 +3,22 @@
 All notable changes to this package are recorded here. It follows [Keep a Changelog](https://keepachangelog.com/),
 and the package is consumed as a pinned git tag.
 
+## v0.22.0
+
+Built on `uibyte` `v0.25.0` (unchanged): no move of a host's own `uibyte` pin is needed. A host that gives no
+`assistantTools` sees no change but one, for every host: leaving a role's page with changes not saved, by a link, a tab
+or another role, now asks first instead of dropping them.
+
+### Added
+
+- **A role's page shows what the assistants' tools need**, for a host that lists them (`assistantTools`, with
+  `assistants` on): a mark and an **i** on each box a tool needs, with the tools under it; a count on each group; a line
+  on a ticked box whose tool still lacks another box, which moves to that box; and a switch that shows only the marked
+  rows. No tick is changed by any of them.
+- **A page of the assistants' tools**, `/people/assistants/tools`: what each does, whether it changes data, which boxes
+  it needs and which roles hold them, with a search. It is reached from the Assistants tab, a role's page and an opened
+  assistant, whose role names now lead to the role.
+
 ## v0.21.0
 
 **Before you deploy:** configbyte v0.5.0 goes first, or together with the application built on this release: an

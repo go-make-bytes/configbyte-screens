@@ -11,6 +11,7 @@ export {
   EXPORT_IMPORT,
   PEOPLE_ACCESS,
   PEOPLE_ASSISTANT,
+  PEOPLE_ASSISTANT_TOOLS,
   PEOPLE_ASSISTANTS,
   PEOPLE_ROLE,
   PEOPLE_ROLE_NEW,
@@ -23,6 +24,8 @@ export {
 export type {
   AdminEntry,
   AdminOptions,
+  AssistantTool,
+  AssistantToolsOptions,
   HistoryLine,
   HistoryNames,
   HistoryOptions,

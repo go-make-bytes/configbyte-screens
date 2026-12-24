@@ -25,6 +25,8 @@ export const PEOPLE_USER_TYPE = 'configbyte-people-user-type'
 export const PEOPLE_ASSISTANTS = 'configbyte-people-assistants'
 /** One assistant open, beside the Assistants list or alone: `/people/assistants/:id`. */
 export const PEOPLE_ASSISTANT = 'configbyte-people-assistant'
+/** Every tool an assistant has: `/people/assistants/tools`, for a host that lists them. */
+export const PEOPLE_ASSISTANT_TOOLS = 'configbyte-people-assistant-tools'
 
 /** The companies a deployment serves: `/deployment/companies`. */
 export const DEPLOYMENT_COMPANIES = 'configbyte-deployment-companies'
@@ -70,6 +72,7 @@ export function adminRoutes(): RouteRecordRaw[] {
         { path: 'user-types/new', name: PEOPLE_USER_TYPE_NEW, component: place },
         { path: 'user-types/:id', name: PEOPLE_USER_TYPE, component: place },
         { path: 'assistants', name: PEOPLE_ASSISTANTS, component: place },
+        { path: 'assistants/tools', name: PEOPLE_ASSISTANT_TOOLS, component: place },
         { path: 'assistants/:id', name: PEOPLE_ASSISTANT, component: place },
       ],
     },

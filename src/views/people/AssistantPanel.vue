@@ -5,17 +5,22 @@
 // first, in place. A removed assistant says only that nobody can use it any more.
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { RouterLink } from 'vue-router'
 import { Button, Chip, ConfirmAsk, SelectField, TextField, type SelectOption } from 'uibyte'
 
 import SaidLine from '../../components/SaidLine.vue'
+import { useAdminOptions } from '../../options'
+import { PEOPLE_ROLE } from '../../routes'
 import { usePeople, type Assistant, type Connection } from '../../stores/people'
 import AssistantMark from './AssistantMark.vue'
 import { nameProblem } from './assistantName'
+import ToolsLink from './ToolsLink.vue'
 import { useWhen } from './useWhen'
 
 const props = defineProps<{ assistant: Assistant }>()
 
 const { t } = useI18n()
+const options = useAdminOptions()
 const people = usePeople()
 const when = useWhen()
 const w = (key: string) => `configbyte.people.assistants.panel.${key}`
@@ -147,10 +152,21 @@ const note = 'mt-1.5 text-[12.5px] text-muted-strong'
       </div>
 
       <div :class="section">
-        <span :class="lab">{{ t('configbyte.people.users.columns.roles') }}</span>
+        <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+          <span :class="lab">{{ t('configbyte.people.users.columns.roles') }}</span>
+          <ToolsLink v-if="options.assistantTools" class="mb-1.5" :label="t('configbyte.people.tools.all')" />
+        </div>
         <div class="flex flex-wrap items-center gap-1.5">
           <Chip v-for="r in roles" :key="r.id">
-            {{ r.name }}
+            <RouterLink
+              v-if="options.assistantTools"
+              :to="{ name: PEOPLE_ROLE, params: { id: r.id } }"
+              class="rounded-chip underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"
+              :aria-label="t('configbyte.people.tools.toRole', { role: r.name })"
+              data-role-link
+              >{{ r.name }}</RouterLink
+            >
+            <template v-else>{{ r.name }}</template>
             <button
               v-if="member"
               type="button"

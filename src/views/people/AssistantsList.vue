@@ -11,11 +11,13 @@ import { RouterLink, useRouter } from 'vue-router'
 import { Button, Chip, ListTable, SplitDetail, StateBlock, StatusPill, type ListColumn } from 'uibyte'
 
 import SaidLine from '../../components/SaidLine.vue'
+import { useAdminOptions } from '../../options'
 import { PEOPLE_ASSISTANT, PEOPLE_ASSISTANTS } from '../../routes'
 import { usePeople, type Assistant } from '../../stores/people'
 import AddAssistantPanel from './AddAssistantPanel.vue'
 import AssistantMark from './AssistantMark.vue'
 import AssistantPanel from './AssistantPanel.vue'
+import ToolsLink from './ToolsLink.vue'
 import { useWhen } from './useWhen'
 
 const props = defineProps<{ openId: string; adding?: boolean }>()
@@ -23,6 +25,7 @@ const emit = defineEmits<{ add: []; closeAdd: [] }>()
 
 const { t, locale } = useI18n()
 const router = useRouter()
+const options = useAdminOptions()
 const people = usePeople()
 const when = useWhen()
 const w = (key: string) => `configbyte.people.assistants.${key}`
@@ -95,11 +98,14 @@ const failure = computed(() =>
 <template>
   <div class="@container mt-5">
     <div :class="assistant ? '@max-[760px]:hidden' : ''">
-      <p class="max-w-[92ch] text-[13.5px] text-muted-strong" data-note="lead">
-        {{ t(w('lead')) }}<template v-if="example"
-          >{{ t(w('leadExample')) }} <b class="font-semibold text-ink"><bdi>{{ example.person?.displayName }}</bdi></b> <AssistantMark :name="example.name" /></template
-        >.
-      </p>
+      <div class="flex flex-wrap items-end justify-between gap-3">
+        <p class="max-w-[92ch] flex-[1_1_20rem] text-[13.5px] text-muted-strong" data-note="lead">
+          {{ t(w('lead')) }}<template v-if="example"
+            >{{ t(w('leadExample')) }} <b class="font-semibold text-ink"><bdi>{{ example.person?.displayName }}</bdi></b> <AssistantMark :name="example.name" /></template
+          >.
+        </p>
+        <ToolsLink v-if="options.assistantTools" button :label="t('configbyte.people.tools.title')" />
+      </div>
 
       <AddAssistantPanel v-if="adding && !assistant" @close="emit('closeAdd')" />
     </div>

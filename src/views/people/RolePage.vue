@@ -4,16 +4,21 @@
 // just ticked says what it hands out before Save, and nothing changes for anyone
 // until then. Setting the workspace up is never a role's, so no setup box is
 // offered: it comes only with the Administrator checkbox.
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink, useRouter } from 'vue-router'
-import { Button, PageHeader, TextField } from 'uibyte'
+import { Button, ConfirmAsk, PageHeader, TextField } from 'uibyte'
 
 import SaidLine from '../../components/SaidLine.vue'
+import { lacking, markedBoxes, toolsNeeding } from '../../lib/assistantTools'
 import { fieldFamilies, sameSet, wholeSet, type Box, type ShownGroup } from '../../lib/boxes'
 import { useAdminOptions, type FieldBox } from '../../options'
-import { PEOPLE_ROLE, PEOPLE_ROLES } from '../../routes'
+import { PEOPLE_ROLE, PEOPLE_ROLE_NEW, PEOPLE_ROLES } from '../../routes'
 import { usePeople } from '../../stores/people'
+import RoleBoxTools from './RoleBoxTools.vue'
+import ToolsLink from './ToolsLink.vue'
+import ToolStar from './ToolStar.vue'
+import { useAssistantTools } from './useAssistantTools'
 import { useBoxes } from './useBoxes'
 
 /** The role open: its id, or empty for one being made. */
@@ -123,15 +128,56 @@ async function save() {
     permissions,
     changed: creating.value ? permissions.length > 0 : boxesChanged.value || !sameSet(permissions, saved.value),
   })
-  if (id && creating.value) await router.replace({ name: PEOPLE_ROLE, params: { id } })
+  // A role just made is saved, though this form still holds what was typed: moving to its page asks nothing.
+  if (id && creating.value) await pass(() => router.replace({ name: PEOPLE_ROLE, params: { id } }))
 }
+
+// Leaving a role with changes not saved asks first, in place: every way out of
+// this page, to another role too. Moving about inside the page asks nothing.
+const askedFor = ref('')
+let passing = false
+
+async function pass(go: () => Promise<unknown>) {
+  passing = true
+  try {
+    await go()
+  } finally {
+    passing = false
+  }
+}
+
+const stopAsking = router.beforeEach((to, from) => {
+  if (passing || (from.name !== PEOPLE_ROLE && from.name !== PEOPLE_ROLE_NEW)) return true
+  if (to.name === from.name && to.params.id === from.params.id) return true
+  // A role that is gone, just deleted say, has nothing left to keep.
+  if ((!creating.value && !role.value) || changes.value === 0) return true
+  askedFor.value = to.fullPath
+
+  return false
+})
+onBeforeUnmount(stopAsking)
+
+async function leave() {
+  const to = askedFor.value
+  askedFor.value = ''
+  await pass(() => router.push(to))
+}
+
+// Nothing left to lose, after Save or Cancel: the question goes.
+watch(
+  () => changes.value === 0,
+  (none) => {
+    if (none) askedFor.value = ''
+  },
+)
 
 async function remove() {
   const gone = role.value
   if (!gone) return
   // A setting of the host's that names this role is a place the register keeps it: it refuses, and the setting says so.
   const holds = options.roles?.settings?.find((s) => people.settings[s.key]?.roleId === gone.id)?.holds
-  if (await people.deleteRole(gone, holds)) await router.push({ name: PEOPLE_ROLES })
+  // Deleted, so its unsaved ticks are nothing to ask about, also when the roles could not be read again.
+  if (await people.deleteRole(gone, holds)) await pass(() => router.push({ name: PEOPLE_ROLES }))
 }
 
 const tickedIn = (g: ShownGroup) => g.boxes.filter((b) => ticked.value.has(b.name)).length
@@ -142,10 +188,75 @@ const subtitle = computed(() => {
 
   return `${kind} · ${t(w('boxesOf'), { n: ticked.value.size, m: shown.value.size })}`
 })
+
+// What the assistants' tools need, when the host lists them: marks, a list of the
+// tools under a box, a line for a box still lacking, and a switch hiding the rest.
+const { enabled: toolsOn, tools, shortName } = useAssistantTools()
+const tw = (key: string) => `configbyte.people.tools.${key}`
+const uid = useId()
+const marked = computed(() => markedBoxes(tools.value))
+/** The sentence above the groups, cut where the mark's glyph goes. */
+const explain = computed(() => t(tw('explain')).split('✦'))
+const onlyMarked = ref(false)
+const openList = ref(new Set<string>())
+const flashed = ref('')
+const card = ref<HTMLElement | null>(null)
+let flashTimer: ReturnType<typeof setTimeout> | undefined
+
+/** The groups with the rows the switch leaves; a group with none is not drawn. */
+const drawn = computed(() =>
+  groups.value
+    .map((g) => ({ ...g, rows: onlyMarked.value ? g.boxes.filter((b) => marked.value.has(b.name)) : g.boxes }))
+    .filter((g) => g.rows.length > 0),
+)
+const markedIn = (g: ShownGroup) => g.boxes.filter((b) => marked.value.has(b.name))
+const markCount = (g: ShownGroup) => ({ n: markedIn(g).filter((b) => ticked.value.has(b.name)).length, of: markedIn(g).length })
+
+function toggleList(name: string) {
+  const next = new Set(openList.value)
+  if (!next.delete(name)) next.add(name)
+  openList.value = next
+}
+
+/** Move to a box: open its group, mark its row for a moment and give its checkbox the focus. No tick changes. */
+async function jump(name: string) {
+  await nextTick()
+  const row = [...(card.value?.querySelectorAll<HTMLElement>('[data-box]') ?? [])].find((el) => el.dataset.box === name)
+  if (!row) return
+  const group = row.closest('details')
+  if (group) group.open = true
+  flashed.value = name
+  // At once, never an animated scroll, so nothing moves for someone who asked for no motion.
+  row.scrollIntoView?.({ block: 'center', behavior: 'instant' })
+  row.querySelector('input')?.focus({ preventScroll: true })
+  clearTimeout(flashTimer)
+  flashTimer = setTimeout(() => (flashed.value = ''), 2500)
+}
+
+/** A box asked for from another page, moved to once the boxes are drawn. */
+function jumpIfAsked() {
+  const name = people.jumpBox
+  if (!name || !people.fieldsSettled) return
+  people.jumpBox = ''
+  void jump(name)
+}
+onMounted(jumpIfAsked)
+watch(() => people.fieldsSettled, jumpIfAsked, { flush: 'post' })
+onBeforeUnmount(() => clearTimeout(flashTimer))
+
+// Another role opened: the switch and the open lists are not kept.
+watch(
+  () => props.roleId,
+  () => {
+    onlyMarked.value = false
+    openList.value = new Set()
+    flashed.value = ''
+  },
+)
 </script>
 
 <template>
-  <div class="mt-5 max-w-[1040px]" data-role-card>
+  <div ref="card" class="@container mt-5 max-w-[1040px]" data-role-card>
     <PageHeader
       :level="2"
       :title="creating ? t(w('new')) : (role?.name ?? '')"
@@ -163,6 +274,19 @@ const subtitle = computed(() => {
           {{ t(w('delete')) }}
         </Button>
       </div>
+
+      <ConfirmAsk
+        v-if="askedFor"
+        :key="askedFor"
+        class="mt-3"
+        :question="t(w('leaveAsk'))"
+        :confirm-label="t(w('leaveDo'))"
+        :keep-label="t(w('leaveKeep'))"
+        danger
+        data-ask="leave"
+        @confirm="leave"
+        @keep="askedFor = ''"
+      />
 
       <SaidLine v-if="people.said" :said="people.said" class="mt-3" />
 
@@ -190,38 +314,100 @@ const subtitle = computed(() => {
         {{ t(w('pending'), { n: changes }, changes) }}
       </p>
 
+      <div
+        v-if="toolsOn && people.services.length"
+        class="mt-3.5 flex flex-wrap items-center justify-between gap-x-[18px] gap-y-2 rounded-card border border-line bg-band px-3.5 py-2.5 text-[13px] text-muted-strong"
+        data-block="tool-marks"
+      >
+        <p class="max-w-[72ch] flex-[1_1_20rem]">
+          <template v-for="(part, i) in explain" :key="i"><template v-if="i"><ToolStar class="align-[-1px] text-ink" /><span class="sr-only">✦</span></template>{{ part }}</template>
+          {{ ' ' }}<ToolsLink :label="t(tw('all'))" />
+        </p>
+        <label class="inline-flex cursor-pointer items-center gap-2 text-ink">
+          <input
+            v-model="onlyMarked"
+            type="checkbox"
+            role="switch"
+            class="relative m-0 h-[18px] w-8 shrink-0 cursor-pointer appearance-none rounded-full bg-status-idle after:absolute after:left-0.5 after:top-0.5 after:size-[14px] after:rounded-full after:bg-surface after:content-[''] checked:bg-ink checked:after:left-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+            data-switch="only-marked"
+          />
+          {{ t(tw('only')) }}
+        </label>
+      </div>
+
       <details
-        v-for="g in groups"
+        v-for="g in drawn"
         :key="g.key"
         class="mt-3 overflow-hidden rounded-card border border-line bg-surface"
-        :open="tickedIn(g) > 0 || g.key.startsWith('fields-')"
+        :open="onlyMarked || tickedIn(g) > 0 || g.key.startsWith('fields-')"
       >
-        <summary class="cursor-pointer px-[18px] py-3">
+        <summary class="cursor-pointer px-[18px] py-3 @max-[560px]:px-3">
           <span class="text-[14.5px] font-semibold">{{ g.title }}</span>
           <small class="ml-3 font-mono text-[11.5px] font-normal" :class="tickedIn(g) > 0 ? 'text-status-ontrack-fg' : 'text-muted'">
             {{ t(w('ticked'), { n: tickedIn(g), of: g.boxes.length }) }}
           </small>
-        </summary>
-        <label
-          v-for="b in g.boxes"
-          :key="b.name"
-          class="flex items-start gap-2.5 border-t border-line px-[18px] py-[9px] text-[13.5px]"
-          :class="fresh(b) ? 'bg-status-ontrack-bg/20' : ''"
-          :data-box="b.name"
-        >
-          <input type="checkbox" class="mt-1" :checked="ticked.has(b.name)" @change="tick(b, ($event.target as HTMLInputElement).checked)" />
-          <span class="min-w-0">
-            {{ boxLabel(b) }}
-            <small v-if="b.retired" class="ml-1 text-faint">{{ t(w('retired')) }}</small>
-            <span
-              v-if="guard(b)"
-              class="mt-1 block rounded-chip border border-status-approaching-border bg-status-approaching-bg px-2 py-1 text-[12.5px] text-status-approaching-fg"
-              data-guard
-            >
-              {{ guard(b) }}
-            </span>
+          <span v-if="markedIn(g).length" class="ml-3 inline-block whitespace-nowrap rounded-full border border-line bg-band px-2 font-mono text-[11.5px]" data-mark-count>
+            <span aria-hidden="true"><ToolStar class="align-[-1px]" /> {{ t(tw('count'), markCount(g)) }}</span>
+            <span class="sr-only">{{ t(tw('groupMarks'), markCount(g)) }}</span>
           </span>
-        </label>
+        </summary>
+        <div
+          v-for="(b, i) in g.rows"
+          :key="b.name"
+          class="border-t border-line px-[18px] text-[13.5px] @max-[560px]:px-3"
+          :class="[
+            fresh(b) ? 'bg-status-ontrack-bg/20' : '',
+            flashed === b.name ? '!bg-status-blocked-bg outline outline-2 -outline-offset-[3px] outline-ink' : '',
+          ]"
+          :data-box="b.name"
+          :data-marked-row="flashed === b.name ? '' : undefined"
+        >
+          <div class="flex items-start gap-2.5">
+            <label class="flex min-w-0 flex-1 items-start gap-2.5 py-[9px]">
+              <input type="checkbox" class="mt-1" :checked="ticked.has(b.name)" @change="tick(b, ($event.target as HTMLInputElement).checked)" />
+              <span class="min-w-0">
+                {{ boxLabel(b) }}
+                <small v-if="b.retired" class="ml-1 text-faint">{{ t(w('retired')) }}</small>
+                <span
+                  v-if="guard(b)"
+                  class="mt-1 block rounded-chip border border-status-approaching-border bg-status-approaching-bg px-2 py-1 text-[12.5px] text-status-approaching-fg"
+                  data-guard
+                >
+                  {{ guard(b) }}
+                </span>
+              </span>
+            </label>
+            <span v-if="marked.has(b.name)" class="inline-flex shrink-0 items-center gap-2 whitespace-nowrap py-[7px]">
+              <span class="inline-flex text-ink" :title="t(tw('mark'))" data-tool-mark>
+                <ToolStar />
+                <span class="sr-only">{{ t(tw('mark')) }}</span>
+              </span>
+              <button
+                type="button"
+                class="inline-flex size-[22px] items-center justify-center rounded-full border bg-surface font-mono text-[12px] font-bold hover:border-ink hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"
+                :class="openList.has(b.name) ? 'border-ink text-ink' : 'border-line text-muted-strong'"
+                :aria-expanded="openList.has(b.name)"
+                :aria-controls="`${uid}-${g.key}-${i}`"
+                :aria-label="t(tw('ask'), { box: boxLabel(b) })"
+                data-act="box-tools"
+                @click="toggleList(b.name)"
+              >
+                i
+              </button>
+            </span>
+          </div>
+          <RoleBoxTools
+            v-if="marked.has(b.name)"
+            :box="b.name"
+            :list-id="`${uid}-${g.key}-${i}`"
+            :open="openList.has(b.name)"
+            :tools="toolsNeeding(tools, b.name)"
+            :lacks="lacking(tools, b.name, ticked)"
+            :ticks="ticked"
+            :short-name="shortName"
+            @jump="jump"
+          />
+        </div>
       </details>
     </template>
   </div>

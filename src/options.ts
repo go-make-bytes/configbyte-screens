@@ -265,6 +265,38 @@ export interface HistoryOptions {
   prepare?: (areas: string[]) => void | Promise<void>
 }
 
+/**
+ * One thing an assistant can do, as the host words it. It needs every box of
+ * `all`, and one use of it may need a box of `parts` besides; it may have either,
+ * both or neither.
+ */
+export interface AssistantTool {
+  /** Tells it apart from the others; never shown. */
+  key: string
+  /** The key of the group it is listed in. */
+  group: string
+  /** Whether it only reads, never changes anything. */
+  reads: boolean
+  /** What it is called. */
+  name: string
+  /** One sentence of what it does. */
+  does: string
+  /** A shorter name for the line saying what is still missing; absent, the name. */
+  short?: string
+  /** The boxes it needs, all of them: without any one of these it does nothing. */
+  all?: string[]
+  /** The boxes of its own act, from `all` or `parts`: where a ticked row says which box of `all` is still missing. */
+  own?: string[]
+  /** Boxes only one use of it needs; `for` names that use, as a phrase that reads after *only*: "for a new one". */
+  parts?: { box: string; for: string }[]
+}
+
+/** The tools an assistant has, and the groups they are listed in, in order. */
+export interface AssistantToolsOptions {
+  groups: { key: string; title: string }[]
+  tools: AssistantTool[]
+}
+
 export interface AdminOptions {
   /** The key of the product's name, as the sign-in page and an unreachable coordinator show it. */
   product: string
@@ -300,6 +332,12 @@ export interface AdminOptions {
    * reads from the sign-in authority. Absent or false: no such tab.
    */
   assistants?: boolean
+  /**
+   * The assistants' tools, in the reader's language; it is called again when the
+   * language changes. With `assistants` on, a role's page then marks the boxes
+   * the tools need and a page lists every tool. Absent: neither.
+   */
+  assistantTools?: () => AssistantToolsOptions
   /** How an import's rows are named and worded. Absent: the screens' own words. */
   transfer?: TransferOptions
   /** How the Roles screen shows boxes. */
