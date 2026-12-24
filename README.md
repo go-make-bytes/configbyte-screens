@@ -411,6 +411,7 @@ Every text is a **message key in the host's own translator**, so it reads in the
 | `bar` | the keys of up to four menu entries the phone's tab bar keeps when there are more than it holds, the rest under *More*; the screens' own count (`export-import`, `history`, `people-access`). Absent, the first four |
 | `register` | the section of the membership register; People & access and its History filter show only when the coordinator found it |
 | `assistants` | `true` when the deployment has assistants (each one person's own, through which they connect an AI app): People & access then has an *Assistants* tab; absent or `false`, none |
+| `assistantTools` | with `assistants` on, the assistants' tools: `() => { groups, tools }`, in the reader's language, called again when it changes; absent, nothing of it is shown (below) |
 | `roles` | how the Roles screen shows boxes: its `groups` (each a word and the starts of the permission names it gathers), the restricted `fields` the host reads from their owners, the `guard` sentence for a ticked field's box, and `settings`, the host's own choices of a role, listed under the roles |
 | `history` | History: its `filters` (each an area: a key and the key of its word) and `sources` (a section, the query that keeps its lines, its filter, and optionally `locked`); `describe`, the sentence for a line of the host's own services; `entitlements` and `boxes`, the host's words (message keys) for what a workspace was given, by service or `service/feature`, and for a box a position sees, by permission; and `prepare(areas)`, called with the ticked areas' keys when History opens and when a tick turns on, so the host can read what its sentences name |
 | `transfer` | how an import's rows are named and worded: `find`, which finds an item in the file when a report's key is not the item's `key` or `number` (it is handed the part's items as the file has them, so it checks a value's type before using it); `members`, a message for each changed member the screens have no words for (said as *its … changes*); and `describe`, a row in the host's own words (its name, what happens to it, its part, the entry where it is taken out of use), or `null` to keep the screens' own |
@@ -418,6 +419,24 @@ Every text is a **message key in the host's own translator**, so it reads in the
 | `onApplied` | called after an import that may have changed something (`applied`, `partial`, `rolledBack`), so the host re-reads what it shows |
 
 A section the host does not describe keeps the name it arrived with, and so does a part.
+
+**The assistants' tools** (`assistantTools`, types `AssistantToolsOptions` and `AssistantTool`). The screens know no
+tool and no box of their own. Each tool has a `key` (never shown), its `group`, its `name` and one sentence of what it
+`does`, and whether it only `reads`. The boxes it needs are permission names as a role holds them: `all` are the ones
+without any of which it does nothing, and `parts` the ones only one use of it needs, each with `for`, a phrase naming
+that use that reads after *only* (*for a new one*). A tool may have both, either or neither. `own` lists the boxes of
+its own act, from `all` or `parts`: a ticked one says which box of `all` is still missing, by the tool's `short` name
+(else its `name`).
+
+A tool is shown only when the roles screen offers this workspace every box of its `all`; of its parts only the offered
+ones are kept, and a tool with nothing in `all` needs one left. An empty group is not shown. A role's page then marks
+each box a tool needs, lists the tools under its **i**, says what a ticked `own` box still lacks, and has a switch that
+hides the rows without a mark (it changes no tick and is not kept). The page of the tools, `/people/assistants/tools`
+(`PEOPLE_ASSISTANT_TOOLS`), is reached from the Assistants tab, a role's page and an opened assistant: each tool with
+its boxes and the roles that hold them by what is saved, searched by a tool's or a box's name. It reads nothing more
+than People & access already holds.
+
+Leaving a role's page with changes not saved, to another role too, asks first in place (with or without tools).
 
 **A setting that names a role** is `roles.settings`: each lists under the roles as its word and a choice among the
 workspace's roles, read when Roles opens (once a visit) and written at once when a role is chosen. `word`, `note`,

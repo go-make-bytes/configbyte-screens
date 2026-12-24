@@ -262,6 +262,8 @@ export const usePeople = defineStore('configbyte-people', {
     visit: 0,
     /** The words after the last act. */
     said: null as Said | null,
+    /** A box the role's page is to move to when it next draws, asked for from another page. */
+    jumpBox: '',
   }),
   getters: {
     byId: (state) => (id: string) => state.members.find((m) => m.id === id),
@@ -320,6 +322,7 @@ export const usePeople = defineStore('configbyte-people', {
       this.assistantsLoaded = false
       this.assistantsFailed = ''
       this.apps = {}
+      this.jumpBox = ''
       const [access, roles, types, vocabulary] = await Promise.allSettled([
         get<Access>(this.tenantPath('access')),
         get<{ roles: Role[] }>(this.tenantPath('roles')),

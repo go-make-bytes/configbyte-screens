@@ -16,6 +16,7 @@ import { useAdminOptions } from '../options'
 import {
   PEOPLE_ACCESS,
   PEOPLE_ASSISTANT,
+  PEOPLE_ASSISTANT_TOOLS,
   PEOPLE_ASSISTANTS,
   PEOPLE_ROLE,
   PEOPLE_ROLE_NEW,
@@ -30,6 +31,7 @@ import { useAdminSession } from '../stores/session'
 import AssistantsList from './people/AssistantsList.vue'
 import RolePage from './people/RolePage.vue'
 import RolesList from './people/RolesList.vue'
+import ToolsPage from './people/ToolsPage.vue'
 import UsersList from './people/UsersList.vue'
 import UserTypePage from './people/UserTypePage.vue'
 import UserTypesList from './people/UserTypesList.vue'
@@ -43,7 +45,7 @@ const router = useRouter()
 const w = (key: string) => `configbyte.people.${key}`
 
 type Tab = 'users' | 'roles' | 'types' | 'assistants'
-type Place = 'users' | 'user' | 'roles' | 'role' | 'types' | 'type' | 'assistants' | 'assistant'
+type Place = 'users' | 'user' | 'roles' | 'role' | 'types' | 'type' | 'assistants' | 'assistant' | 'tools'
 
 const first = (value: unknown) => String((Array.isArray(value) ? value[0] : value) ?? '')
 const id = computed(() => first(route.params.id))
@@ -68,15 +70,18 @@ const place = computed<Place>(() => {
       return options.assistants ? 'assistants' : 'users'
     case PEOPLE_ASSISTANT:
       return options.assistants ? 'assistant' : 'users'
+    // A host that lists no tools has no such page: the address is an assistant nobody holds.
+    case PEOPLE_ASSISTANT_TOOLS:
+      return !options.assistants ? 'users' : options.assistantTools ? 'tools' : 'assistants'
     default:
       return 'users'
   }
 })
 const tab = computed<Tab>(
   () =>
-    ({ users: 'users', user: 'users', roles: 'roles', role: 'roles', types: 'types', type: 'types', assistants: 'assistants', assistant: 'assistants' })[
-      place.value
-    ] as Tab,
+    (
+      { users: 'users', user: 'users', roles: 'roles', role: 'roles', types: 'types', type: 'types', assistants: 'assistants', assistant: 'assistants', tools: 'assistants' } as const
+    )[place.value],
 )
 
 /** The people whose access is not revoked: persons, never the services acting here. */
@@ -127,7 +132,7 @@ function invite() {
 function pressed(ev: MouseEvent) {
   const button = (ev.target as Element | null)?.closest?.('[role="tab"]')
   if (!button || button.getAttribute('aria-selected') !== 'true') return
-  if (place.value !== 'user' && place.value !== 'role' && place.value !== 'type' && place.value !== 'assistant') return
+  if (place.value !== 'user' && place.value !== 'role' && place.value !== 'type' && place.value !== 'assistant' && place.value !== 'tools') return
   choose(tab.value)
 }
 
@@ -162,6 +167,14 @@ watch(place, (now) => {
   if (now !== 'assistants') adding.value = false
 })
 
+watch(
+  () => route.name === PEOPLE_ASSISTANT_TOOLS && place.value === 'assistants',
+  (nowhere) => {
+    if (nowhere) void router.replace({ name: PEOPLE_ASSISTANTS })
+  },
+  { immediate: true },
+)
+
 // An address naming something the lists do not hold opens the list it belongs to.
 watch(
   [() => people.loaded, place, id],
@@ -195,7 +208,7 @@ onMounted(() => {
         <Button size="sm" data-act="invite-open" @click="invite">{{ t(w('users.invite.open')) }}</Button>
       </template>
       <!-- While there is none, the empty list holds the one button. -->
-      <template v-else-if="tab === 'assistants' && people.loaded && !people.failed && people.liveAssistants > 0 && !adding" #actions>
+      <template v-else-if="tab === 'assistants' && place !== 'tools' && people.loaded && !people.failed && people.liveAssistants > 0 && !adding" #actions>
         <Button size="sm" data-act="assistant-add-open" @click="add">{{ t(w('assistants.add.open')) }}</Button>
       </template>
     </PageHeader>
@@ -216,6 +229,7 @@ onMounted(() => {
       <RolesList v-else-if="place === 'roles'" />
       <RolePage v-else-if="place === 'role'" :role-id="route.name === PEOPLE_ROLE ? id : ''" />
       <UserTypesList v-else-if="place === 'types'" />
+      <ToolsPage v-else-if="place === 'tools'" />
       <AssistantsList
         v-else-if="place === 'assistants' || place === 'assistant'"
         :open-id="place === 'assistant' ? id : ''"

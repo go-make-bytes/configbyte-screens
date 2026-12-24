@@ -2,12 +2,32 @@
 import { describe, expect, it } from 'vitest'
 
 import en from './locales/en.json'
+import enText from './locales/en.json?raw'
 import lv from './locales/lv.json'
+import lvText from './locales/lv.json?raw'
 
 type Tree = { [key: string]: string | Tree }
 
 function leaves(tree: Tree, prefix = ''): [string, string][] {
   return Object.entries(tree).flatMap(([k, v]) => (typeof v === 'string' ? [[prefix + k, v] as [string, string]] : leaves(v, `${prefix}${k}.`)))
+}
+
+/** The keys written twice in one object of a language's file, one key a line: reading the file keeps only the last. */
+function writtenTwice(text: string): string[] {
+  const open: { name: string; keys: Set<string> }[] = [{ name: '', keys: new Set() }]
+  const twice: string[] = []
+  for (const line of text.split('\n')) {
+    const key = /^\s*"((?:[^"\\]|\\.)*)"\s*:/.exec(line)?.[1]
+    const here = open[open.length - 1]!
+    if (key !== undefined) {
+      if (here.keys.has(key)) twice.push(here.name + key)
+      here.keys.add(key)
+    }
+    if (/\{\s*$/.test(line) && key !== undefined) open.push({ name: `${here.name}${key}.`, keys: new Set() })
+    else if (/^\s*\},?\s*$/.test(line) && open.length > 1) open.pop()
+  }
+
+  return twice
 }
 
 // A word missing in one language reads as its key on screen, which nothing else catches.
@@ -17,6 +37,13 @@ describe('the words these screens carry', () => {
     const b = leaves(lv as Tree).map(([k]) => k)
     expect(a.filter((k) => !b.includes(k))).toEqual([])
     expect(b.filter((k) => !a.includes(k))).toEqual([])
+  })
+
+  // The first of two is lost without a word from anything: its place on the screen reads the second.
+  it('writes no key twice', () => {
+    expect(writtenTwice('{\n  "a": {\n    "b": "1",\n    "b": "2"\n  },\n  "b": "3"\n}')).toEqual(['a.b'])
+    expect(writtenTwice(enText)).toEqual([])
+    expect(writtenTwice(lvText)).toEqual([])
   })
 
   it('leaves no word empty', () => {
