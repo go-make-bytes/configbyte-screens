@@ -312,7 +312,7 @@ Pin a tag, and the same `uibyte` tag the screens are built on:
 
 ```json
 "configbyte-screens": "github:go-make-bytes/configbyte-screens#v0.20.0",
-"uibyte": "github:gmb-lib/uibyte#v0.25.0"
+"uibyte": "github:gmb-lib/uibyte#v0.26.0"
 ```
 
 Move both pins together, then read the result back with `npm ls uibyte`: one copy.

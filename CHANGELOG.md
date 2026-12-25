@@ -3,6 +3,11 @@
 All notable changes to this package are recorded here. It follows [Keep a Changelog](https://keepachangelog.com/),
 and the package is consumed as a pinned git tag.
 
+## v0.23.0
+
+Built on `uibyte` `v0.26.0`, which adds a notification bell. A host moves its own `uibyte` pin to the same tag; nothing in
+these screens changes.
+
 ## v0.22.0
 
 Built on `uibyte` `v0.25.0` (unchanged): no move of a host's own `uibyte` pin is needed. A host that gives no
