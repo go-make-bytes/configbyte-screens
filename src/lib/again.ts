@@ -1,9 +1,10 @@
 // Signing in again for the deployment's own area, and what a browser tab may keep for it.
 //
-// A tab's session storage holds two things and nothing else: the address to come back
-// to after a sign-in that left the app (an address of the app, never data), and the
-// mark that this tab is a sign-in tab. Nothing typed, no name, no personal code, no
-// company and no answer of the area is ever written to any storage.
+// For the area, a tab's session storage holds two things: the address to come back to
+// after a sign-in that left the app (an address of the app, never data), and the mark
+// that this tab is a sign-in tab. What the quiet ask keeps beside them is in `quiet.ts`.
+// Nothing typed, no name, no personal code, no company and no answer of the area is
+// ever written to any storage.
 
 const RETURN_KEY = 'configbyte.return'
 const TAB_KEY = 'configbyte.sign-in-tab'

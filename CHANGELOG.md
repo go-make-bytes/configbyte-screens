@@ -3,6 +3,22 @@
 All notable changes to this package are recorded here. It follows [Keep a Changelog](https://keepachangelog.com/),
 and the package is consumed as a pinned git tag.
 
+## v0.24.0
+
+**Before a host takes it:** the coordinator (configbyte) that takes a quiet sign-in goes first, or together with the
+host's release. An older one does not know the request and may send the person to the authority's sign-in page instead
+of answering quietly.
+
+### Added
+
+- **A person already signed in is not asked again.** Opened without a session, or when its session ends, the admin app
+  asks the sign-in authority once, without showing a page, and shows its sign-in page only when nobody is signed in
+  there. A tab left on the sign-in page asks again when the person comes back to it. After *Sign out* a tab does not
+  sign anybody in by itself.
+- **The address that was opened is opened again after the sign-in,** instead of the app's first screen.
+
+A sign-in that asks for a recent one, for the deployment's own area, is unchanged.
+
 ## v0.23.0
 
 Built on `uibyte` `v0.26.0`, which adds a notification bell. A host moves its own `uibyte` pin to the same tag; nothing in

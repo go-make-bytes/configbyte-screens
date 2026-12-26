@@ -14,7 +14,7 @@ are called, the lines its Export card lists, and its own admin screens; these sc
 
 | State | When | What is shown |
 |---|---|---|
-| Signed out | the coordinator answers `401` to `GET /me` | the sign-in page: one button per way the deployment offers (`GET /login/ways`), each by its own name, a sentence saying what each does, the language menu, and a link to everyday work when the deployment names its address |
+| Signed out | the coordinator answers `401` to `GET /me`, and the quiet ask below finds nobody signed in or may not be made | the sign-in page: one button per way the deployment offers (`GET /login/ways`), each by its own name, a sentence saying what each does, the language menu, and a link to everyday work when the deployment names its address |
 | Came back unfinished | a sign-in returns with `?error=` and a marker | why, in plain words: cancelled, not a member of this workspace (and to ask its administrator for an invitation), took too long, could not be matched, the identity provider failed, or could not be completed |
 | Signed in | the person holds a scope the host marks as configuring a section this deployment runs: a setup box, or the administrator's | the frame: the deployment's name, the entries in their groups, the screen opened, and at the foot of the menu the language globe above who is signed in, with the way's own name |
 | Language not kept | a language picked at the globe, and `PUT /me/language` gets no answer or a refusal | the language last kept back, and a sentence under the globe saying so |
@@ -25,6 +25,23 @@ are called, the lines its Export card lists, and its own admin screens; these sc
 | Not answering | `GET /me` gets no answer, `502`, `503` or `504`, or any failure other than not being signed in; or nobody is signed in and `GET /login/ways` fails the same way | a sentence saying nothing was changed, and *Try again*, which asks both again. Someone signed in works on without the ways, missing only the way's name beside their own |
 | Not open from here | the coordinator answers `403 err:configbyte:networkNotAllowed`, or a sign-in comes back with `?error=network` | in the sign-in page's place: a sentence saying the address answers only inside the networks the organisation set, the language menu, no sign-in, and a link to everyday work when the refusal carries its address (`Link: <…>; rel="related"`) |
 | Sign-in not strong enough | a sign-in comes back with `?error=assurance` | in the sign-in page's place: a sentence saying so, every way the deployment offers, and *Back* to the sign-in |
+
+**Signed in once, signed in here.** Opened without a session, or losing it while open, the app first asks the
+coordinator for a quiet sign-in (`POST /login/start` with `{"quiet": true}`): the authority is asked without showing a
+page, and nothing is drawn meanwhile. Someone already signed in there is signed in here; when nobody is, the
+coordinator comes back with `?error=signin_required`, the marker is taken out of the address and the sign-in page is
+shown with no message. A tab standing on that page asks once more when the person
+comes back to it, a moment later, and not when they have pressed or typed something on the page meanwhile. The rules
+(`src/lib/quiet.ts`): one ask at a time, ten seconds at least between two; never after *Sign out* in this tab until
+somebody signs in again, never while the address carries another marker, never in a frame, never in a sign-in tab, and
+never in a browser that refuses session storage. A start that fails shows the sign-in page. A quiet ask never asks for a
+recent sign-in.
+
+**The address that was opened** (path, query and hash) is kept in the tab's session storage across the sign-in, quiet or
+by hand, and opened again when the sign-in comes back to the app's first address. Only an address of the app's own
+routes is taken back, once, and not for a different person. A company's own page is kept as
+the list of companies, so no company's id is stored. Switching workspace, signing out and a sign-in asked for as
+recent forget it. Beside it the tab keeps marks of the ask and a short print of who was signed in, never a name.
 
 **The language before anyone is signed in** is the one chosen on the page in this browser, kept there; else the
 first of the browser's own languages the app carries; else the deployment's (`language` in `GET /login/ways`). Once
@@ -284,8 +301,8 @@ Each list is read once a visit, and an act reads again only the list it changed.
   new tab shows the sign-in page's own words there, and the first tab keeps its line. The new tab takes its mark off
   once it has said it is signed in again. An address the sign-in start answers is followed only if it begins with
   `https://` or `http://`; anything else is told as a sign-in that did not start.
-- **What a tab keeps.** Its session storage holds the address to return to and the mark that the tab is a sign-in tab,
-  and nothing else. No name, personal code, company, product or answer of the area is written to any storage, log line
+- **What a tab keeps.** For the area, its session storage holds the address to return to and the mark that the tab is a
+  sign-in tab; beside them only what the quiet ask keeps (*Signed in once*, above). No name, personal code, company, product or answer of the area is written to any storage, log line
   or address. Vue Router keeps a key of its own there, `vue-router:scroll`, an empty record as long as the host's
   router sets no `scrollBehavior`; with one, it holds scroll positions keyed by each page's path, a company's id among
   them.

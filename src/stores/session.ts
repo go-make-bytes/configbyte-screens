@@ -3,9 +3,25 @@
 // all from the coordinator. The browser holds only its opaque cookie.
 import { defineStore } from 'pinia'
 
+import { isSignInTab } from '../lib/again'
 import { API_ROOT, ApiError, ASSURANCE_TOO_LOW, del, get, post, put } from '../lib/api'
+import { here, quietSignIn, withoutMarker, type QuietWhen } from '../lib/quiet'
 import { messageOfMarker, noteSignedOut, type SignInMessage, type SignInWay } from '../lib/signin'
 import { isOtherWorkspace, openedFor } from '../lib/workspace'
+
+/** This app's rules for asking whether the person is already signed in. */
+const quiet = quietSignIn('configbyte')
+
+/**
+ * The address to keep across a sign-in: the one the tab stands on, except that no company's id
+ * is written to storage — a company's own page is kept as the list of companies. An address the
+ * router reached by itself from "/" counts as "/", which never replaces a kept one.
+ */
+function addressNow(landing: string): string {
+  if (withoutMarker(here()) === landing) return '/'
+
+  return /^\/deployment\/companies\/(?!new(?:[?#]|$))/.test(here()) ? '/deployment/companies' : here()
+}
 
 /** A workspace the person is in, as the sign-in answer lists it. */
 export interface WorkspaceRef {
@@ -177,6 +193,14 @@ export const useAdminSession = defineStore('configbyte-session', {
     switchTarget: '',
     /** The last start for another workspace was refused or not answered; cleared when the next one begins. */
     switchFailed: false,
+    /** A quiet ask is on its way: the page waits, as it does while loading. */
+    asking: false,
+    /** A sign-in the person chose is being started: nothing asks meanwhile. */
+    starting: false,
+    /** The address to open now that somebody is signed in, until the frame has opened it. */
+    returnTo: null as string | null,
+    /** The path the router sent "/" on to, as the frame saw it; empty when it sent it nowhere. */
+    landing: '',
   }),
   getters: {
     /** Whether the person holds any of the scopes, under any section. */
@@ -214,11 +238,13 @@ export const useAdminSession = defineStore('configbyte-session', {
     /** Ask who is signed in, and what this deployment has. A refusal means "not signed in". */
     async resolve() {
       this.unreachable = false
+      const had = this.me !== null
       try {
         const me = await this.readMe()
         // The page is opened for the workspace the first answer names, and stays so until it is loaded again.
         openedFor(me.tenant, me.workspace?.name ?? me.workspaces?.find((w) => w.id === me.tenant)?.name ?? '')
         const lines = await get<{ sections: SectionLine[] }>(`${API_ROOT}/sections`)
+        this.returnTo = quiet.signedIn(me.subject)
         this.me = me
         this.order = lines.sections.map((l) => l.section)
       } catch (e) {
@@ -226,7 +252,11 @@ export const useAdminSession = defineStore('configbyte-session', {
         this.order = []
         // Anything but "not signed in" means the coordinator could not say who is:
         // the page that says so, never the sign-in page as if nobody were.
-        if (!this.closeFor(e) && (unanswered(e) || !(e instanceof ApiError) || e.status !== 401)) this.unreachable = true
+        if (!this.closeFor(e)) {
+          if (unanswered(e) || !(e instanceof ApiError) || e.status !== 401) this.unreachable = true
+          // Nobody is signed in here: before the sign-in page, the authority is asked whether they are.
+          else void this.askQuietly(had ? 'ended' : 'opened')
+        }
       } finally {
         this.resolved = true
       }
@@ -278,6 +308,7 @@ export const useAdminSession = defineStore('configbyte-session', {
       if (!this.me) return
       this.signOutFailed = false
       this.forget('ended')
+      void this.askQuietly('ended')
       // The page needs the ways; they may not have arrived while someone was signed in.
       void this.readWays()
     },
@@ -348,6 +379,34 @@ export const useAdminSession = defineStore('configbyte-session', {
     },
 
     /**
+     * Ask, without a page, whether the person is already signed in at the authority, when the
+     * rules allow it: the browser leaves and comes back signed in, or marked that nobody is.
+     * It names no way and never asks for a recent sign-in. A sign-in tab does not ask: it
+     * exists for a sign-in made now. A start that fails leaves the sign-in page as it is.
+     */
+    async askQuietly(when: QuietWhen) {
+      if (this.asking || this.starting || this.switchTarget) return
+      if (isSignInTab() || window.location.pathname === '/deployment/sign-in-again') return
+      if (!quiet.claim(when)) return
+      try {
+        this.asking = true
+        quiet.keep(addressNow(this.landing))
+        const start = await post<LoginStart>(`${API_ROOT}/login/start`, { quiet: true }, { unscoped: true })
+        const address = webAddress(start.authorizeUrl ?? '')
+        if (!address) throw new Error('the sign-in did not start')
+        // Replaced, not added: going back must not land on a page that was only waiting.
+        window.location.replace(address)
+      } catch {
+        this.asking = false
+      }
+    },
+
+    /** A quiet ask came back with nobody signed in. */
+    quietRefused() {
+      quiet.refused()
+    },
+
+    /**
      * Sign in the way a person chose. Every way, the card too, is started by sending
      * the browser to the authority, which reads the card on its own sign-in page; how
      * a sign-in ended comes back on the address. What can go wrong before the browser
@@ -357,8 +416,13 @@ export const useAdminSession = defineStore('configbyte-session', {
     async start(way: SignInWay, recent = false) {
       this.message = ''
       try {
+        this.starting = true
+        // A sign-in asked for as recent keeps its own address, for the page that asked.
+        if (recent) quiet.drop()
+        else quiet.keep(addressNow(this.landing))
         await this.login(way.key, recent)
       } catch (e) {
+        this.starting = false
         if (this.closeFor(e)) return
         if (unanswered(e)) this.unreachable = true
         else this.message = 'failed'
@@ -393,6 +457,8 @@ export const useAdminSession = defineStore('configbyte-session', {
       this.switchTarget = workspace
       this.switchFailed = false
       this.message = ''
+      // An address of the workspace being left would name something else in the next one.
+      quiet.drop()
       try {
         const method = this.me?.loginMethod
         const start = await post<LoginStart>(`${API_ROOT}/login/start`, method ? { method, workspace } : { workspace }, { unscoped: true })
@@ -480,6 +546,8 @@ export const useAdminSession = defineStore('configbyte-session', {
      */
     async logout() {
       this.signOutFailed = false
+      // From the press on, this tab asks nothing by itself, however the sign-out goes.
+      quiet.signedOut()
       let out: Logout
       try {
         out = await post<Logout>(`${API_ROOT}/logout`, undefined, { unscoped: true })

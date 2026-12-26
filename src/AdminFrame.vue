@@ -41,6 +41,7 @@ import FirstRun from './components/FirstRun.vue'
 import SignInTab from './components/SignInTab.vue'
 import { isSignInTab, ownAddress, takeReturn } from './lib/again'
 import { whenSignInEnds } from './lib/api'
+import { here, keptRoute, QUIET_MARKER, whenReturned, withoutMarker } from './lib/quiet'
 import { takeSignedOut, wayName } from './lib/signin'
 import { whenWorkspaceMoves, workspaceOpenedFor } from './lib/workspace'
 import { useAdminOptions } from './options'
@@ -60,10 +61,30 @@ const f = (key: string) => `configbyte.frame.${key}`
 whenSignInEnds(() => session.signInEnded())
 
 onMounted(() => {
-  session.readMarker(new URLSearchParams(window.location.search).get('error') ?? '')
+  const marker = new URLSearchParams(window.location.search).get('error') ?? ''
+  if (marker === QUIET_MARKER) dropQuietMarker()
+  else session.readMarker(marker)
   if (takeSignedOut()) session.message = 'signedOut'
   void session.ask()
+  stopWatchingReturn = whenReturned(cameBack)
 })
+let stopWatchingReturn = () => {}
+onBeforeUnmount(() => stopWatchingReturn())
+
+/** Nobody is signed in at the authority, which is no error: the marker goes and the sign-in page is simply there. */
+function dropQuietMarker() {
+  session.quietRefused()
+  window.history.replaceState(window.history.state, '', withoutMarker(here()))
+  void router.isReady().then(() => {
+    const { error, ...query } = route.query
+    if (error === QUIET_MARKER) return router.replace({ path: route.path, query, hash: route.hash })
+  })
+}
+
+/** A person back at a tab that stands on the sign-in page may have signed in meanwhile. */
+function cameBack() {
+  if (session.resolved && !session.me && !session.closed && !session.notAnswering) void session.askQuietly('returned')
+}
 
 /** How the person signed in, by the way's own name — never the method's code. */
 const signedInWith = computed(() => {
@@ -192,6 +213,7 @@ function workspaceGroups(): NavGroup[] {
 const opensCompanies = computed(
   () =>
     !!session.me &&
+    !session.returnTo &&
     session.managesDeployment &&
     !configures.value &&
     route.name === EXPORT_IMPORT &&
@@ -225,6 +247,31 @@ watch(
     const name = router.resolve(target).name
     session.cameBack = typeof name === 'string' && name.startsWith('configbyte-deployment-')
     void router.replace(target)
+  },
+  { immediate: true },
+)
+
+// Where the router sent "/" on by itself: nobody opened that address. It is noted as it happens,
+// since taking the marker out of the address later leaves no trace of where the route came from.
+watch(
+  () => route.redirectedFrom?.path,
+  (from) => {
+    if (from === '/') session.landing = route.path
+  },
+  { immediate: true },
+)
+
+// After a sign-in, the address that was opened before it, when it came back to the app's first address.
+watch(
+  () => session.returnTo,
+  async (kept) => {
+    if (!kept) return
+    await router.isReady()
+    const now = router.currentRoute.value
+    let to = (now.redirectedFrom ?? now).path === '/' ? keptRoute(router, kept) : null
+    if (to && router.resolve(to).name === DEPLOYMENT_SIGN_IN_TAB) to = null
+    if (to) await router.replace(to)
+    session.returnTo = null
   },
   { immediate: true },
 )
@@ -391,7 +438,8 @@ const labels = computed<ShellLabels>(() => ({
 </script>
 
 <template>
-  <template v-if="session.resolved">
+  <!-- While a quiet ask is on its way nothing is drawn, as while the first answer is out. -->
+  <template v-if="session.resolved && !session.asking">
     <!-- Signing in, and the pages that close the app before anyone is signed in. -->
     <AdminSignIn v-if="!session.notAnswering && (session.closed || !session.me)">
       <template #mark="{ size }"><slot name="mark" :size="size" /></template>
