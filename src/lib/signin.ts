@@ -3,6 +3,7 @@
 // signed in, and the one note a sign-out leaves for the page it returns to.
 //
 // Shared by every app that uses the sign-in page, so each reads them the same way.
+import { QUIET_MARKER } from './quiet'
 
 /**
  * What kind of way it is, which says what choosing it does: "card" is the person's ID
@@ -54,7 +55,8 @@ const MARKERS: Record<string, SignInMessage> = {
  * know still says the sign-in did not complete, rather than nothing.
  */
 export function messageOfMarker(marker: string): SignInMessage {
-  if (marker === '' || marker === 'network' || marker === 'assurance') return ''
+  // A quiet ask that found nobody signed in is no error: there is nothing to say about it.
+  if (marker === '' || marker === 'network' || marker === 'assurance' || marker === QUIET_MARKER) return ''
 
   return MARKERS[marker] ?? 'unknown'
 }

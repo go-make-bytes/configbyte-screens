@@ -141,7 +141,8 @@ const stored = (storage: Storage) => JSON.stringify({ ...storage })
  */
 function onlyOurKeys() {
   const allowed = ['configbyte.return', 'configbyte.sign-in-tab', 'vue-router:scroll']
-  expect(Object.keys(window.sessionStorage).every((k) => allowed.includes(k))).toBe(true)
+  // Beside them, what the quiet ask keeps: marks, a print of who was signed in and an address.
+  expect(Object.keys(window.sessionStorage).every((k) => allowed.includes(k) || k.startsWith('configbyte.quiet.'))).toBe(true)
   expect(window.sessionStorage.getItem('vue-router:scroll') ?? '{}').toBe('{}')
 }
 /** After any flow: the tab's storage holds at most the address to return to and the sign-in tab's mark, and nothing typed. */
@@ -747,7 +748,8 @@ describe('A form is never sent as another person', () => {
     const { wrapper } = await render('/deployment/companies/new')
     await fillOpen(wrapper)
     await pressOpen(wrapper)
-    expect(writes()).toEqual([])
+    // Nothing of the form: the one write is the quiet ask that follows a sign-in found ended.
+    expect(writes()).toEqual([{ method: 'POST', url: `${API}/login/start`, body: { quiet: true } }])
     expect(reload).toHaveBeenCalledTimes(1)
   })
 

@@ -181,6 +181,8 @@ afterEach(() => {
 
 describe('the admin app, signed out', () => {
   it('asks the person to sign in to the admin app, one button per way by its exact name, with a way to everyday work', async () => {
+    // Nobody is signed in at the authority either: the quiet ask came back saying so.
+    window.history.replaceState({}, '', '/?error=signin_required')
     stubCoordinator({ [`${API}/me`]: notSignedIn })
     const { wrapper } = await render()
     expect(wrapper.get('h1').text()).toBe('Sign in to the admin app')
@@ -204,6 +206,8 @@ describe('the admin app, signed out', () => {
   // The card is read on the authority's own sign-in page, so its button starts a
   // sign-in like every other way, naming the card; nothing on this page reads it.
   it('starts a sign-in naming the card when its button is pressed, and sends the browser to the authority', async () => {
+    // Nobody is signed in at the authority either: the quiet ask came back saying so.
+    window.history.replaceState({}, '', '/?error=signin_required')
     const assign = vi.fn()
     vi.stubGlobal('location', { ...window.location, assign })
     stubCoordinator({
@@ -219,6 +223,8 @@ describe('the admin app, signed out', () => {
   })
 
   it('says a sign-in that could not even start, rather than nothing', async () => {
+    // Nobody is signed in at the authority either: the quiet ask came back saying so.
+    window.history.replaceState({}, '', '/?error=signin_required')
     stubCoordinator({ [`${API}/me`]: notSignedIn, [`${API}/login/start`]: { status: 500, body: {} } })
     const { wrapper } = await render()
     await click(wrapper, '[data-way="upstream"]')

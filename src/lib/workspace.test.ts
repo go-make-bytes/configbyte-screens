@@ -153,7 +153,8 @@ describe('the workspace a page was opened for', () => {
     await useAdminSession().resolve()
     await post('/api/x', {})
     expect(JSON.stringify({ ...window.localStorage, ...window.sessionStorage })).not.toMatch(/X|Kalve/)
-    expect(window.localStorage.length + window.sessionStorage.length).toBe(0)
+    // The one entry is the print that tells one person from another; nothing of the workspace.
+    expect(Object.keys({ ...window.localStorage, ...window.sessionStorage })).toEqual(['configbyte.quiet.who'])
   })
 })
 
