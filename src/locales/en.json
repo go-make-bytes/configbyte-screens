@@ -319,6 +319,10 @@
         "nowhere": "no role"
       },
       "boxUndeclared": "a box no service declares",
+      "boxes": {
+        "heldBy": "Stays ticked, needed by: {boxes}",
+        "missing": "Not ticked, but needed by: {boxes}. Saving ticks it."
+      },
       "head": {
         "people": "{n} person | {n} people",
         "administrators": "{n} administrator | {n} administrators",
@@ -444,8 +448,8 @@
           }
         },
         "state": {
-          "arrival": "signed in, given nothing yet",
-          "active": "signed in"
+          "arrival": "has access, given nothing yet",
+          "active": "has access"
         },
         "last": {
           "today": "today",
@@ -535,6 +539,9 @@
         "defaultKeeps": "New people get this, on every way in, so it stays: it cannot be deleted.",
         "nothing": "nothing",
         "delete": "Delete this user type",
+        "leaveAsk": "The changes to this user type are not saved. Leave?",
+        "leaveDo": "Leave without saving",
+        "leaveKeep": "Stay",
         "corporate": {
           "label": "People who arrive through your corporate login get:",
           "default": "{type} (what new people get)",
@@ -918,16 +925,17 @@
           "open": "Invite an administrator",
           "title": "Invite an administrator",
           "note": "To tell people apart. They become an administrator at their first sign-in.",
-          "sending": "Inviting…"
+          "sending": "Inviting…",
+          "fileFirst": "Apply the starting file, if there is one, before you invite: once somebody of the company has access, it can no longer be applied."
         },
         "start": {
           "title": "Starting configuration",
-          "entered": "Somebody of «{company}» has signed in, so its configuration is theirs now. Its administrators change it in their own admin app, under Export & import.",
+          "entered": "«{company}» has had its first person, so its configuration is theirs now. Its administrators change it in their own admin app, under Export & import.",
           "loading": "Reading the starting files…",
           "failed": "The starting files could not be read",
           "none": "No starting configuration is prepared for this deployment. Whoever runs it keeps them as files in a folder the admin service reads.",
           "file": "Starting configuration to apply",
-          "only": "Possible only until somebody of «{company}» signs in.",
+          "only": "Possible only until somebody of «{company}» has access.",
           "again": "«{file}» is applied. The same file a second time is refused: its items are already here."
         }
       },
@@ -992,7 +1000,7 @@
         "adminNotAdded": "The person was not added as a deployment admin.",
         "adminAddFailed": "The person was not added. Try again.",
         "adminRemoved": "Removed. They can no longer manage this deployment.",
-        "adminRemoveRefused": "That person was not removed: the deployment keeps at least one admin who has signed in.",
+        "adminRemoveRefused": "That person was not removed: the deployment keeps at least one admin who has access.",
         "adminRemoveFailed": "That was not done. Try again."
       },
       "again": {
@@ -1117,7 +1125,7 @@
         "addedSettings": "from the deployment’s settings",
         "addedScreen": "on this screen",
         "remove": "Remove",
-        "last": "The last deployment admin who has signed in cannot be removed.",
+        "last": "The last deployment admin who has access cannot be removed.",
         "removeAsk": "Remove {name} as a deployment admin?",
         "removeLead": "{name} can no longer manage this deployment, and stays a person of the company.",
         "removeDo": "Remove",

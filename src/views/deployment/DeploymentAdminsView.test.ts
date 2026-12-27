@@ -283,11 +283,11 @@ describe('Deployment admins › removing', () => {
     expect(wrapper.find('[data-note="last-admin"]').exists()).toBe(false)
   })
 
-  it('switches the button off, with its reason, for the only one who has signed in, and leaves an invited one’s on', async () => {
+  it('switches the button off, with its reason, for the only one who has access, and leaves an invited one’s on', async () => {
     stub({ [`GET ${AREA}/admins`]: { status: 200, body: { admins: [admins()[0], admins()[2]] } } })
     const { wrapper } = await render()
     expect(off(wrapper, 'u1')).toBe(true)
-    expect(wrapper.get('[data-admin="u1"] [data-note="last-admin"]').text()).toBe('The last deployment admin who has signed in cannot be removed.')
+    expect(wrapper.get('[data-admin="u1"] [data-note="last-admin"]').text()).toBe('The last deployment admin who has access cannot be removed.')
     expect(off(wrapper, 'u3')).toBe(false)
   })
 

@@ -3,6 +3,41 @@
 All notable changes to this package are recorded here. It follows [Keep a Changelog](https://keepachangelog.com/),
 and the package is consumed as a pinned git tag.
 
+## v0.25.0
+
+The host moves its own `uibyte` pin to v0.27.0 and reads back one copy with `npm ls uibyte`. A host whose
+permissions depend on one another hands the new `roles.needs` option.
+
+### Added
+
+- **A box that needs another box.** With `roles.needs` (which permission needs which), ticking a box on a role's or a
+  user type's page ticks what it needs, holds that box ticked and says which boxes need it. One saved earlier without
+  the needed box says so on opening and is mended by the next save. Without the option nothing changes.
+- **A line beside the invitation on a company's page,** while a starting file can still be applied and none is: apply
+  it before inviting, because once somebody of the company has access it can no longer be applied.
+
+### Fixed
+
+- A user type's page asks before changes not saved are left, as a role's page does. On both the question also comes
+  from the workspace menu and Sign out, a reload or a closed tab asks through the browser, and nothing is asked when
+  nothing is unsaved: after a save whose list could not be read again, or after somebody else's change. The question
+  is brought into view with the focus on *Stay*, over a phone's menu too; what was asked for while a save was on its
+  way happens once the save lands.
+- A sign-out that does not complete is said over the page, not only beside the button.
+- A save that lands after another role or user type was opened no longer marks that one as unsaved.
+- A long box name wraps in the list of user types instead of being cut.
+- A role's or user type's page opened again shows what the register holds then: it no longer stays at "Reading…", and
+  a save no longer writes an old form over another person's change.
+- A starting file that was applied is still said to be applied after the same file is applied again and refused, and
+  after the company's page is left and opened again.
+- A line about a workspace (access ended, or a chosen one gone) is no longer marked as told by a page that did not
+  draw it: the page to choose says a gone one too, and a tab opened to sign in again or the first run leave the lines
+  for later.
+- The pages no longer say that somebody has signed in where only access is known: a company "has had its first person", and
+  people "have access".
+- Latvian: a person's name stands where it needs no case ending or word of a gender, and taking access away is
+  *noņemt* throughout.
+
 ## v0.24.0
 
 **Before a host takes it:** the coordinator (configbyte) that takes a quiet sign-in goes first, or together with the

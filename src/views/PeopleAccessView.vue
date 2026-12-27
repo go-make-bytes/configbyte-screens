@@ -7,7 +7,7 @@
 // What is open lives in the address: a tab, and a person, a role or a user type
 // within it, so a link, a refresh and Back keep it. The lists are read once a
 // visit, and an act reads again only the list it changed.
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { Button, PageHeader, Tabs, type TabItem } from 'uibyte'
@@ -175,11 +175,20 @@ watch(
   { immediate: true },
 )
 
+// The visit starts before any part of the page is set up, so a part never asks for something the start
+// then forgets. `read` is set once this visit has had its answer: until then the lists are the last
+// visit's, good enough to show and not to draw a form from, which would be saved over what changed since.
+const read = ref(false)
+if (options.register && session.me) {
+  people.said = null
+  void people.open({ section: options.register, tenant: session.me.tenant }).then(() => (read.value = true))
+}
+
 // An address naming something the lists do not hold opens the list it belongs to.
 watch(
-  [() => people.loaded, place, id],
+  [() => people.loaded, read, place, id],
   () => {
-    if (!people.loaded) return
+    if (!people.loaded || !read.value) return
     if (place.value === 'user' && !people.people.some((m) => m.id === id.value)) void router.replace({ name: PEOPLE_ACCESS })
     else if (place.value === 'role' && route.name === PEOPLE_ROLE && !people.roles.some((r) => r.id === id.value)) {
       void router.replace({ name: PEOPLE_ROLES })
@@ -189,12 +198,6 @@ watch(
   },
   { immediate: true },
 )
-
-onMounted(() => {
-  if (!options.register || !session.me) return
-  people.said = null
-  void people.open({ section: options.register, tenant: session.me.tenant })
-})
 </script>
 
 <template>
@@ -220,8 +223,9 @@ onMounted(() => {
       {{ failure }}
     </p>
     <template v-else-if="people.loaded">
+      <p v-if="(place === 'role' || place === 'type') && !read" role="status" class="mt-6 text-muted-strong">{{ t(w('loading')) }}</p>
       <UsersList
-        v-if="place === 'users' || place === 'user'"
+        v-else-if="place === 'users' || place === 'user'"
         :open-id="place === 'user' ? id : ''"
         :inviting="inviting"
         @close-invite="inviting = false"

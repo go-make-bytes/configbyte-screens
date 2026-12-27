@@ -13,7 +13,7 @@ import { post } from './lib/api'
 import { forgetOpenedWorkspace, OTHER_WORKSPACE, whenWorkspaceMoves, workspaceMoved } from './lib/workspace'
 import type { AdminOptions } from './options'
 import { configbyteScreens } from './plugin'
-import { adminRoutes } from './routes'
+import { adminRoutes, EXPORT_IMPORT } from './routes'
 import { useDeployment } from './stores/deployment'
 import { useAdminSession } from './stores/session'
 
@@ -90,7 +90,7 @@ function stub(extra: Record<string, Reply | Reply[]> = {}) {
 
 let drawn: VueWrapper[] = []
 
-async function render(at = '/') {
+async function render(at = '/', extra: Partial<AdminOptions> = {}) {
   const pinia = createPinia()
   setActivePinia(pinia)
   const router = createRouter({ history: createMemoryHistory(), routes: adminRoutes() })
@@ -100,7 +100,7 @@ async function render(at = '/') {
   const wrapper = mount(AdminFrame, {
     attachTo: document.body,
     slots: { mark: '<svg data-mark />' },
-    global: { plugins: [pinia, router, i18n, configbyteScreens(i18n, options)] },
+    global: { plugins: [pinia, router, i18n, configbyteScreens(i18n, { ...options, ...extra })] },
   })
   drawn.push(wrapper)
   await settle(wrapper)
@@ -419,17 +419,92 @@ describe('the lines about a workspace', () => {
     expect(posts(START)).toHaveLength(0)
   })
 
-  it('does not start again when the page loads in the same state after its own attempt came back, and keeps its one row and the line', async () => {
+  // Either of the two alone is enough: an attempt that came back marked has nothing to say when the
+  // authority simply found nobody signed in, and a tab just signed out has words to say and no marker.
+  it.each([
+    ['came back marked, with nothing to say about it', '/?error=signin_required', false, ''],
+    ['has just signed out, on an unmarked address', '/', true, 'signedOut'],
+  ])('does not start again when the page %s, and keeps its one row and the line', async (_case, address, signedOut, message) => {
     // The address is set on the real location, then the stand-in is built from it.
     vi.unstubAllGlobals()
-    window.history.replaceState({}, '', '/?error=cancelled')
+    window.history.replaceState({}, '', address)
     vi.stubGlobal('location', { ...window.location, assign, reload })
+    if (signedOut) window.sessionStorage.setItem('sign-in.signed-out', '1')
     stub({ [`GET ${API}/me`]: ok(meInNone([ozols], { workspaceEnded: 'Kalve Ltd' })), [`DELETE ${NOTICE}`]: { status: 204, body: undefined } })
     const { wrapper } = await render()
+    expect(useAdminSession().message).toBe(message)
     expect(posts(START)).toHaveLength(0)
     const page = wrapper.get('[data-page="choose-workspace"]')
     expect(page.findAll('[data-choice]').map((r) => r.text())).toEqual(['Ozols SIA'])
     expect(page.get('[data-line="workspace"]').text()).toBe('Your access to Kalve Ltd has ended.')
+  })
+
+  const chooseLine = (wrapper: W) => wrapper.get('[data-page="choose-workspace"] [data-line="workspace"]').text()
+  const told = { status: 204, body: undefined }
+  const notices = { workspaceEnded: 'Vecais SIA', workspaceGone: 'Liepa SIA' }
+  const untouched = () => {
+    expect(countOf('DELETE', NOTICE)).toBe(0)
+    expect(useAdminSession().me?.workspaceEnded).toBe('Vecais SIA')
+    expect(useAdminSession().me?.workspaceGone).toBe('Liepa SIA')
+  }
+
+  it('says a chosen workspace that is gone on the page to choose, and only then tells the coordinator', async () => {
+    stub({ [`GET ${API}/me`]: ok(meInNone([kalve, ozols], { workspaceGone: 'Vecais SIA' })), [`DELETE ${NOTICE}`]: told })
+    const { wrapper } = await render()
+    expect(chooseLine(wrapper)).toBe('Your access to Vecais SIA has ended.')
+    expect(countOf('DELETE', NOTICE)).toBe(1)
+    expect(posts(START)).toHaveLength(0)
+  })
+
+  it('says both an ended and a gone workspace on the page to choose before both are forgotten', async () => {
+    stub({ [`GET ${API}/me`]: ok(meInNone([kalve, ozols], notices)), [`DELETE ${NOTICE}`]: told })
+    const { wrapper } = await render()
+    expect(chooseLine(wrapper)).toBe('Your access to Vecais SIA has ended. Your access to Liepa SIA has ended.')
+    expect(countOf('DELETE', NOTICE)).toBe(1)
+  })
+
+  it('says it once when the ended and the gone workspace are the same one', async () => {
+    stub({ [`GET ${API}/me`]: ok(meInNone([kalve, ozols], { workspaceEnded: 'Vecais SIA', workspaceGone: 'Vecais SIA' })), [`DELETE ${NOTICE}`]: told })
+    const { wrapper } = await render()
+    expect(chooseLine(wrapper)).toBe('Your access to Vecais SIA has ended.')
+  })
+
+  it('leaves the lines for the person’s own tab when the tab is one opened to sign in again', async () => {
+    stub({ [`GET ${API}/me`]: ok(me({ ...two, ...notices })), [`DELETE ${NOTICE}`]: told })
+    const { wrapper } = await render('/deployment/sign-in-again')
+    expect(wrapper.find('[data-line="workspace-ended"]').exists()).toBe(false)
+    untouched()
+  })
+
+  it('starts no sign-in by itself in such a tab', async () => {
+    stub({ [`GET ${API}/me`]: ok(meInNone([ozols], notices)), [`POST ${START}`]: started, [`DELETE ${NOTICE}`]: told })
+    await render('/deployment/sign-in-again')
+    // The tab starts its own sign-in, naming no workspace; the one for the workspace left is not started.
+    expect(posts(START).filter((c) => (c.body as { workspace?: string } | undefined)?.workspace)).toHaveLength(0)
+    untouched()
+  })
+
+  it('does not tell of lines while the first run covers them, and draws and tells them after it', async () => {
+    const deployment = { mode: 'saas', admin: true, firstRunOwed: true, signInAge: 900 }
+    stub({ [`GET ${API}/me`]: ok(me({ ...two, ...notices, deployment })), [`DELETE ${NOTICE}`]: told })
+    const { wrapper } = await render()
+    expect(wrapper.find('[data-page="first-run"]').exists()).toBe(true)
+    untouched()
+    useAdminSession().me!.deployment!.firstRunOwed = false
+    await settle(wrapper)
+    expect(wrapper.find('[data-line="workspace-ended"]').exists()).toBe(true)
+    expect(wrapper.find('[data-line="workspace-gone"]').exists()).toBe(true)
+    expect(countOf('DELETE', NOTICE)).toBe(1)
+  })
+
+  it('does not tell of lines while the page that closes the app covers them', async () => {
+    stub({ [`DELETE ${NOTICE}`]: told })
+    const { wrapper } = await render()
+    useAdminSession().closed = 'network'
+    Object.assign(useAdminSession().me!, notices)
+    await settle(wrapper)
+    expect(wrapper.find('[data-line="workspace-ended"]').exists()).toBe(false)
+    untouched()
   })
 
   it('shows the line all the same when telling the coordinator fails, and the store still holds the name', async () => {
@@ -454,6 +529,8 @@ describe('a page left behind in another workspace', () => {
     expect(outcome).toMatchObject({ status: 409, code: OTHER_WORKSPACE })
     expect(hold()?.textContent).toContain('This tab was opened for Kalve Ltd. You are now working in Ozols SIA, so nothing was done here.')
     expect(reload).not.toHaveBeenCalled()
+    // The refused call was not sent a second time.
+    expect(countOf('POST', '/api/act')).toBe(1)
     ;(hold()?.querySelector('button') as HTMLElement).click()
     await settle(wrapper)
     expect(reload).toHaveBeenCalledTimes(1)
@@ -522,8 +599,10 @@ describe('after a sign-in in another tab', () => {
     })
     const again = await render('/deployment/companies')
     setActivePinia(again.pinia)
-    await useDeployment().afterOtherTab()
+    // An act pressed before the page has looked again: it looks first, and nothing of the act is sent.
+    await useDeployment().setProduct('c2', 'ledger', true)
     expect(reload).toHaveBeenCalledTimes(1)
+    await useDeployment().afterOtherTab()
     expect(writes()).toEqual([])
     storageHoldsNoWorkspace()
   })
@@ -624,5 +703,256 @@ describe('the new lines in Latvian', () => {
     stub({ [`GET ${API}/me`]: ok(meInNone([kalve, ozols], { ...latvian, workspaceEnded: 'Vecais SIA' })), [`DELETE ${NOTICE}`]: { status: 204, body: undefined } })
     const { wrapper } = await render()
     expect(wrapper.get('[data-page="choose-workspace"] [data-line="workspace"]').text()).toBe('Jūsu piekļuve darbvietai Vecais SIA ir beigusies.')
+  })
+})
+
+describe('leaving an unsaved page from the frame', () => {
+  const T = `${API}/sections/members/tenants/W-1`
+  const LOGOUT = `${API}/logout`
+  const reads = {
+    [`GET ${API}/me`]: ok(me(two)),
+    [`GET ${T}/access`]: ok({ members: [] }),
+    [`GET ${T}/roles`]: ok({ roles: [{ id: 'r1', name: 'Picker', description: '', permissions: [] }] }),
+    [`GET ${T}/user-types`]: ok({ userTypes: [] }),
+    [`GET ${API}/sections/members/config`]: ok({ services: [] }),
+    [`GET ${T}/chart/positions`]: ok({ positions: [] }),
+    [`POST ${START}`]: started,
+    [`POST ${LOGOUT}`]: ok({ next: 'https://id.example.test/out' }),
+  }
+  const rolePage = async (more: Record<string, Reply> = {}) => {
+    stub({ ...reads, ...more })
+
+    return render('/people/roles/r1', { register: 'members' })
+  }
+  const type = async (wrapper: W) => {
+    await wrapper.get('#role-name').setValue('Typed')
+  }
+  const browserAsks = () => {
+    const event = new Event('beforeunload', { cancelable: true })
+    window.dispatchEvent(event)
+
+    return event.defaultPrevented
+  }
+  const toOzols = async (wrapper: W) => {
+    await openScope(wrapper)
+    items()[1]!.click()
+    await settle(wrapper)
+  }
+  const signOut = async (wrapper: W) => {
+    await wrapper.findAll('aside button').find((b) => norm(b.text()) === 'Sign out')!.trigger('click')
+    await settle(wrapper)
+  }
+  const answer = async (wrapper: W, words: string) => {
+    await wrapper.get('[data-ask="leave"]').findAll('button').find((b) => norm(b.text()) === words)!.trigger('click')
+    await settle(wrapper)
+  }
+
+  it.each([
+    ['the workspace menu', toOzols, START],
+    ['Sign out', signOut, LOGOUT],
+  ])('asks first from %s; staying sends nothing, leaving goes on without the browser asking again', async (_case, press, url) => {
+    const { wrapper } = await rolePage()
+    await type(wrapper)
+    await press(wrapper)
+    expect(wrapper.find('[data-ask="leave"]').exists()).toBe(true)
+    expect(countOf('POST', url)).toBe(0)
+    await answer(wrapper, 'Stay')
+    expect(countOf('POST', url)).toBe(0)
+    expect(wrapper.get<HTMLInputElement>('#role-name').element.value).toBe('Typed')
+    await press(wrapper)
+    await answer(wrapper, 'Leave without saving')
+    expect(countOf('POST', url)).toBe(1)
+    expect(assign).toHaveBeenCalledTimes(1)
+    expect(browserAsks()).toBe(false)
+  })
+
+  it('asks nothing from the workspace menu when nothing is unsaved', async () => {
+    const { wrapper } = await rolePage()
+    await toOzols(wrapper)
+    expect(countOf('POST', START)).toBe(1)
+  })
+
+  it('guards the page again when the switch it was left for does not start', async () => {
+    const { wrapper } = await rolePage({ [`POST ${START}`]: refused(500, 'err:request:failed') })
+    await type(wrapper)
+    await toOzols(wrapper)
+    await answer(wrapper, 'Leave without saving')
+    expect(countOf('POST', START)).toBe(1)
+    expect(wrapper.get<HTMLInputElement>('#role-name').element.value).toBe('Typed')
+    expect(browserAsks()).toBe(true)
+  })
+
+  const holdSave = () => {
+    const through = globalThis.fetch
+    let release: (ok: boolean) => void = () => {}
+    const gate = new Promise<boolean>((resolve) => (release = resolve))
+    vi.stubGlobal('fetch', async (u: string, init?: RequestInit) => {
+      if (init?.method !== 'PUT') return through(u, init)
+      if (await gate) return { ok: true, status: 200, headers: new Headers(), json: async () => ({}) } as unknown as Response
+
+      return { ok: false, status: 500, headers: new Headers(), json: async () => ({}) } as unknown as Response
+    })
+
+    return async (wrapper: W, ok: boolean) => {
+      release(ok)
+      await settle(wrapper)
+    }
+  }
+
+  it.each([
+    ['Sign out', signOut, LOGOUT],
+    ['the workspace menu', toOzols, START],
+  ])('%s pressed while a save is on its way happens once the save lands', async (_case, press, url) => {
+    const { wrapper } = await rolePage()
+    const land = holdSave()
+    await type(wrapper)
+    await wrapper.get('[data-act="save-role"]').trigger('click')
+    await press(wrapper)
+    expect(countOf('POST', url)).toBe(0)
+    await land(wrapper, true)
+    expect(countOf('POST', url)).toBe(1)
+    expect(assign).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps the question, and signs nobody out, when that save fails', async () => {
+    const { wrapper } = await rolePage()
+    const land = holdSave()
+    await type(wrapper)
+    await wrapper.get('[data-act="save-role"]').trigger('click')
+    await signOut(wrapper)
+    await land(wrapper, false)
+    expect(wrapper.find('[data-ask="leave"]').exists()).toBe(true)
+    expect(countOf('POST', LOGOUT)).toBe(0)
+  })
+
+  it.each([
+    ['Sign out', signOut, LOGOUT],
+    ['the workspace menu', toOzols, START],
+  ])('%s is given up, not done, by Cancel on the page', async (_case, press, url) => {
+    const { wrapper } = await rolePage()
+    await type(wrapper)
+    await press(wrapper)
+    await wrapper.get('[data-act="cancel-role"]').trigger('click')
+    await settle(wrapper)
+    expect(wrapper.find('[data-ask="leave"]').exists()).toBe(false)
+    expect(wrapper.get<HTMLInputElement>('#role-name').element.value).not.toBe('Typed')
+    expect(countOf('POST', url)).toBe(0)
+    // Asked for again, it is done, and only once.
+    await press(wrapper)
+    expect(countOf('POST', url)).toBe(1)
+  })
+
+  it('a new role stands on its own page after the sign-out asked for meanwhile has failed, so no second one is made', async () => {
+    const made = { id: 'r-new', name: 'Typed', description: '', permissions: [], workspaceDefault: false, corporateLoginDefault: false }
+    stub({ ...reads, [`POST ${LOGOUT}`]: refused(500, 'err:request:failed') })
+    const { wrapper, router } = await render('/people/roles/new', { register: 'members' })
+    const through = globalThis.fetch
+    let release: () => void = () => {}
+    const gate = new Promise<void>((resolve) => (release = resolve))
+    let posts = 0
+    vi.stubGlobal('fetch', async (u: string, init?: RequestInit) => {
+      const roles = u.endsWith('/roles')
+      const method = init?.method ?? 'GET'
+      if (!roles || (method === 'GET' && !posts)) return through(u, init)
+      if (method === 'POST') {
+        posts += 1
+        await gate
+      }
+      const body = method === 'POST' ? { id: made.id } : { roles: [made] }
+
+      return { ok: true, status: 200, headers: new Headers(), json: async () => body } as unknown as Response
+    })
+    await type(wrapper)
+    await wrapper.get('[data-act="save-role"]').trigger('click')
+    await signOut(wrapper)
+    expect(countOf('POST', LOGOUT)).toBe(0)
+    release()
+    await settle(wrapper)
+    expect(countOf('POST', LOGOUT)).toBe(1)
+    expect(posts).toBe(1)
+    expect(router.currentRoute.value.path).toBe('/people/roles/r-new')
+  })
+
+  it('says over the page that signing out did not complete', async () => {
+    const { wrapper } = await rolePage({ [`POST ${LOGOUT}`]: refused(500, 'err:request:failed') })
+    await type(wrapper)
+    await signOut(wrapper)
+    await answer(wrapper, 'Leave without saving')
+    expect(wrapper.get('[data-line="logout-failed"]').text()).toContain('Signing out did not complete')
+    expect(wrapper.get('[data-line="logout-failed"]').element.closest('aside')).toBeNull()
+  })
+
+  const later = () => new Promise((resolve) => setTimeout(resolve, 400))
+
+  it('brings the question into view with the focus on Stay, and Stay leaves the focus on the page', async () => {
+    const shown = vi.fn()
+    Element.prototype.scrollIntoView = shown
+    const { wrapper, router } = await rolePage()
+    await type(wrapper)
+    ;(document.activeElement as HTMLElement | null)?.blur()
+    await router.push('/history')
+    await settle(wrapper)
+    ;(document.activeElement as HTMLElement).blur()
+    await later()
+    expect(shown.mock.contexts).toContain(wrapper.get('[data-ask="leave"]').element)
+    expect(norm(document.activeElement?.textContent ?? '')).toBe('Stay')
+    await answer(wrapper, 'Stay')
+    expect(document.activeElement).not.toBe(document.body)
+    expect(document.activeElement).toBe(wrapper.get('[data-act="save-role"]').element)
+    delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView
+  })
+
+  // Enough entries that the bar at the foot cannot hold them, so there is a menu to open.
+  const phonePage = async () => {
+    const many = me({ ...two, sections: { orders: ['orders/setup:import'], members: ['membership:admin'] }, deployment: { mode: 'saas', admin: true, firstRunOwed: false, signInAge: 900 } })
+    stub({ ...reads, [`GET ${API}/me`]: ok(many), [`GET ${API}/sections`]: ok({ sections: [...sectionsBody.sections, { section: 'members', schema: 'members-config/1', refersTo: [] }] }) })
+    const entries = [1, 2, 3, 4].map((n) => ({ key: `e${n}`, label: 'host.orders', route: EXPORT_IMPORT, section: 'orders' }))
+    const shown = await render('/people/roles/r1', { register: 'members', entries })
+    await type(shown.wrapper)
+    await shown.wrapper.get('[data-testid="bottom-more"]').trigger('click')
+    await vi.dynamicImportSettled()
+    await settle(shown.wrapper)
+
+    return shown
+  }
+  const drawer = () => document.body.querySelector<HTMLElement>('[role="dialog"]')
+
+  it.each([
+    [
+      'Sign out',
+      async () => {
+        ;[...drawer()!.querySelectorAll('button')].find((b) => norm(b.textContent ?? '') === 'Sign out')!.click()
+      },
+    ],
+    [
+      'the workspace menu',
+      async (wrapper: W) => {
+        const button = drawer()!.querySelector<HTMLElement>('[data-scope] button')!
+        button.focus()
+        button.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+        await settle(wrapper)
+        items()[1]!.click()
+      },
+    ],
+  ])('closes the menu a phone opened after %s in it, so that the question can be seen', async (_case, press) => {
+    const { wrapper } = await phonePage()
+    await press(wrapper)
+    await settle(wrapper)
+    await later()
+    await settle(wrapper)
+    expect(wrapper.find('[data-ask="leave"]').exists()).toBe(true)
+    expect(drawer()).toBeNull()
+    expect(norm(document.activeElement?.textContent ?? '')).toBe('Stay')
+    expect(countOf('POST', LOGOUT) + countOf('POST', START)).toBe(0)
+  })
+})
+
+describe('the page to choose', () => {
+  it('says that signing out did not complete', async () => {
+    stub({ [`GET ${API}/me`]: ok(meInNone([kalve, ozols])), [`POST ${API}/logout`]: refused(500, 'err:request:failed') })
+    const { wrapper } = await render()
+    await wrapper.findAll('button').find((b) => norm(b.text()) === 'Sign out')!.trigger('click')
+    await settle(wrapper)
+    expect(wrapper.get('[data-page="choose-workspace"] [data-line="workspace"]').text()).toContain('Signing out did not complete')
   })
 })

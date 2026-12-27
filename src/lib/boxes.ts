@@ -172,6 +172,45 @@ export function wholeSet(input: {
   return [...new Set([...[...input.ticked].filter((n) => input.shown.has(n)), ...kept])].sort()
 }
 
+/** Which box needs which: a permission, and the one it is no use without. */
+export type Needs = Record<string, string>
+
+/**
+ * The ticks with everything the boxes in `from` need, and what those need in
+ * turn. A needed box that is not among `shown` is left out.
+ */
+export function withNeeded(ticks: Set<string>, from: Iterable<string>, needs: Needs, shown: Set<string>): Set<string> {
+  const all = new Set(ticks)
+  const queue = [...from].filter((name) => shown.has(name))
+  const seen = new Set(queue)
+  for (let name = queue.pop(); name !== undefined; name = queue.pop()) {
+    const needed = Object.hasOwn(needs, name) ? needs[name]! : ''
+    if (!shown.has(needed) || seen.has(needed)) continue
+    seen.add(needed)
+    all.add(needed)
+    queue.push(needed)
+  }
+
+  return all
+}
+
+/**
+ * The shown boxes that need `box`, among those ticked and those the ticked ones
+ * bring with them. A box never needs itself. A ticked one is not held by a box
+ * it needs in turn, through a chain too, or boxes that need one another could
+ * never be unticked.
+ */
+export function neededBy(box: string, ticks: Set<string>, needs: Needs, shown: Set<string>): string[] {
+  if (!shown.has(box)) return []
+  const all = withNeeded(ticks, ticks, needs, shown)
+
+  const by = [...shown].filter((name) => name !== box && all.has(name) && Object.hasOwn(needs, name) && needs[name] === box)
+  if (!ticks.has(box)) return by
+  const own = withNeeded(new Set(), [box], needs, shown)
+
+  return by.filter((name) => !own.has(name))
+}
+
 /** Whether two sets of boxes hold the same names. */
 export function sameSet(a: Iterable<string>, b: Iterable<string>): boolean {
   const x = new Set(a)

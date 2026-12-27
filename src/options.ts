@@ -174,6 +174,12 @@ export interface RoleBoxOptions {
    * would then hold; nothing to say is `null`.
    */
   guard?: (box: FieldBox, ticks: string[]) => GuardWords | null
+  /**
+   * Which box needs which, permission to permission: `{ 'orders/order:edit': 'orders/order:view' }`.
+   * On a role and on a user type, ticking a box ticks what it needs, and the needed box stays
+   * ticked while one that needs it is. A need whose box this workspace does not have is left out.
+   */
+  needs?: Record<string, string>
 }
 
 /** One stream of a section's history the History screen reads. */

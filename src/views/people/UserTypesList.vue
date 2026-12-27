@@ -63,8 +63,8 @@ const onCorporate = (id: string) => void people.setCorporateLogin(id)
         <small v-if="row.description" class="block text-[12.5px] text-muted">{{ row.description }}</small>
       </template>
       <template #cell-holds="{ row }">
-        <span class="inline-flex flex-wrap items-center gap-1">
-          <Chip v-for="(word, at) in typeWords(row.permissions)" :key="`${at}:${word}`">{{ word }}</Chip>
+        <span class="inline-flex min-w-0 max-w-full flex-wrap items-center gap-1">
+          <Chip v-for="(word, at) in typeWords(row.permissions)" :key="`${at}:${word}`" class="min-w-0 max-w-full !whitespace-normal !rounded-chip py-0.5 [overflow-wrap:anywhere]">{{ word }}</Chip>
           <span v-if="!row.permissions.length" class="text-faint">{{ t(w('nothing')) }}</span>
         </span>
       </template>

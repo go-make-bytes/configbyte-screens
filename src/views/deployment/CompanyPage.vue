@@ -45,6 +45,9 @@ const file = ref('')
 /** What the opening that brought the person here left: said once, over the page, until something else is said. */
 const arrival = ref<Landed | null>(null)
 
+/** The starting file known to be in force for the company open; a later apply that is refused leaves it. */
+const applied = computed(() => deployment.appliedFiles[id.value] ?? '')
+
 function open(keep = false) {
   asking.value = ''
   removing.value = ''
@@ -90,6 +93,8 @@ const files = computed<SelectOption[]>(() => deployment.configurations.map((n) =
 const adminsBusy = computed(() => deployment.busy === 'administrators')
 const anyBusy = computed(() => deployment.busy !== '')
 const onlyOne = computed(() => deployment.administrators.length <= 1)
+/** A file could still be applied and none is: inviting first can close that. */
+const beforeFile = computed(() => !!company.value && !company.value.entered && files.value.length > 0 && !applied.value)
 
 /** A refusal that closes the page's place and leaves nothing of it; one that only puts a band over what is drawn. */
 const wholeRefusal = computed(() => deployment.refusal === 'notAdmin' || deployment.refusal === 'noLonger' || (deployment.refusal === 'tooOld' && !company.value))
@@ -272,14 +277,32 @@ function apply() {
               </div>
             </li>
           </ul>
-          <InviteAdministrator v-if="inviting" :company-id="id" @close="inviting = false" />
-          <div v-else class="border-t border-line px-[18px] py-3">
-            <Button size="sm" variant="outline" :disabled="anyBusy" data-act="invite-open" @click="inviting = true">{{ t(w('invite.open')) }}</Button>
+          <p v-if="beforeFile" id="invite-before-file" class="border-t border-line px-[18px] pt-3 text-[12.5px] text-status-blocked-fg" data-note="before-invite">
+            {{ t(w('invite.fileFirst')) }}
+          </p>
+          <InviteAdministrator
+            v-if="inviting"
+            :company-id="id"
+            :described-by="beforeFile ? 'invite-before-file' : undefined"
+            :class="beforeFile ? '!border-t-0' : ''"
+            @close="inviting = false"
+          />
+          <div v-else class="px-[18px] py-3" :class="beforeFile ? '' : 'border-t border-line'">
+            <Button
+              size="sm"
+              variant="outline"
+              :disabled="anyBusy"
+              :aria-describedby="beforeFile ? 'invite-before-file' : undefined"
+              data-act="invite-open"
+              @click="inviting = true"
+            >
+              {{ t(w('invite.open')) }}
+            </Button>
           </div>
         </template>
       </section>
 
-      <!-- The file it starts from: only until somebody of the company has signed in. -->
+      <!-- The file it starts from: only until somebody of the company has access. -->
       <section class="mt-[18px] overflow-hidden rounded-card border border-line bg-surface" data-block="starting-configuration">
         <h2 class="px-[18px] pb-1 pt-3.5 text-[15px] font-semibold">{{ t(w('start.title')) }}</h2>
         <p v-if="company.entered" class="px-[18px] pb-3.5 text-[13px] text-muted-strong" data-note="entered">
@@ -306,8 +329,8 @@ function apply() {
               </Button>
               <span class="text-[12.5px] text-muted-strong" data-note="only-until">{{ t(w('start.only'), { company: company.name }) }}</span>
             </div>
-            <p v-if="deployment.configuration?.outcome === 'applied'" class="mt-2 text-[12.5px] text-muted-strong" data-note="again">
-              {{ t(w('start.again'), { file: deployment.configuration.name }) }}
+            <p v-if="applied" class="mt-2 text-[12.5px] text-muted-strong" data-note="again">
+              {{ t(w('start.again'), { file: applied }) }}
             </p>
           </div>
         </template>
