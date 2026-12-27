@@ -206,6 +206,7 @@ marked on every one of them.
   that give it. Below the list, what someone arriving through the corporate login gets. A user type's page has its
   name, what it is for and what it holds, **Save**, **Cancel** and **Delete** (not on the one new people get). How
   many people hold a user type is never shown: a delete is refused by the register with the reason.
+  Leaving the page with changes not saved asks first, in place, as a role's page does.
 
 - **Assistants** (only when the host sets `assistants`): `/people/assistants`, and `/people/assistants/:id` one open
   beside the list or alone when there is no room. An assistant is one person's own, through which that person's AI app
@@ -242,9 +243,10 @@ Each list is read once a visit, and an act reads again only the list it changed.
   removed after a question asked in place; the last one cannot be removed, and the button says why. After an
   invitation or a removal the names close again and the company is read again for its count: they are shown only by the
   press, every time. While nobody of
-  the company has signed in, one of the starting configurations the deployment keeps can be applied, and what became
+  the company has access, one of the starting configurations the deployment keeps can be applied, and what became
   of it is a band with a line for each part, read from the answer's own outcome — a refused file arrives in an answer
-  that is itself a success. Once somebody has signed in the page says the configuration is theirs now.
+  that is itself a success. Once the company has had its first person the page says the configuration is theirs now; until
+  then, while no file is applied, a line beside the invitation says to apply the file first (it stops nothing).
 - **Open a company** is a page of its own: a name (1 to 200 characters after trimming, sent trimmed), the language its
   starting roles are named in (the person's own to begin with), the products (the same guard as on a company's page,
   worked out in the browser), *Starts from* (*Empty*, or one of the files the deployment keeps; with none prepared it
@@ -258,7 +260,7 @@ Each list is read once a visit, and an act reads again only the list it changed.
   personal code and country alone; removing one is asked first, in place, with one question naming the person on the
   row (no row is marked as the person looking: a name says nothing of who is who). After any removal who is signed in
   is read again: a person who no longer manages the deployment is moved off the area and the group leaves the menu;
-  otherwise the list is read again. The last admin who has signed in keeps the button, off, with the reason.
+  otherwise the list is read again. The last admin who has access keeps the button, off, with the reason.
 - **The first run** is shown in place of everything, before the menu, in both kinds of deployment, to the person the
   deployment names (`deployment.firstRunOwed`): the company's name and language, `POST /deployment/first-run`. Services
   still starting keep the form and offer *Try again*; a company already set up is taken as done; when it is done who is
@@ -328,8 +330,8 @@ language. When the list cannot tell, the first.
 Pin a tag, and the same `uibyte` tag the screens are built on:
 
 ```json
-"configbyte-screens": "github:go-make-bytes/configbyte-screens#v0.20.0",
-"uibyte": "github:gmb-lib/uibyte#v0.26.0"
+"configbyte-screens": "github:go-make-bytes/configbyte-screens#v0.25.0",
+"uibyte": "github:gmb-lib/uibyte#v0.27.0"
 ```
 
 Move both pins together, then read the result back with `npm ls uibyte`: one copy.
@@ -345,6 +347,7 @@ optimizeDeps: { exclude: ['uibyte', 'configbyte-screens'] },
 ```css
 @import "tailwindcss";
 @import "uibyte/theme.css";
+@import "uibyte/fonts.css";
 @source "../node_modules/uibyte/src";
 @source "../node_modules/configbyte-screens/src";
 ```
@@ -429,7 +432,7 @@ Every text is a **message key in the host's own translator**, so it reads in the
 | `register` | the section of the membership register; People & access and its History filter show only when the coordinator found it |
 | `assistants` | `true` when the deployment has assistants (each one person's own, through which they connect an AI app): People & access then has an *Assistants* tab; absent or `false`, none |
 | `assistantTools` | with `assistants` on, the assistants' tools: `() => { groups, tools }`, in the reader's language, called again when it changes; absent, nothing of it is shown (below) |
-| `roles` | how the Roles screen shows boxes: its `groups` (each a word and the starts of the permission names it gathers), the restricted `fields` the host reads from their owners, the `guard` sentence for a ticked field's box, and `settings`, the host's own choices of a role, listed under the roles |
+| `roles` | how the Roles screen shows boxes: its `groups` (each a word and the starts of the permission names it gathers), the restricted `fields` the host reads from their owners, the `guard` sentence for a ticked field's box, `settings`, the host's own choices of a role, listed under the roles, and `needs`, which box needs which (below) |
 | `history` | History: its `filters` (each an area: a key and the key of its word) and `sources` (a section, the query that keeps its lines, its filter, and optionally `locked`); `describe`, the sentence for a line of the host's own services; `entitlements` and `boxes`, the host's words (message keys) for what a workspace was given, by service or `service/feature`, and for a box a position sees, by permission; and `prepare(areas)`, called with the ticked areas' keys when History opens and when a tick turns on, so the host can read what its sentences name |
 | `transfer` | how an import's rows are named and worded: `find`, which finds an item in the file when a report's key is not the item's `key` or `number` (it is handed the part's items as the file has them, so it checks a value's type before using it); `members`, a message for each changed member the screens have no words for (said as *its … changes*); and `describe`, a row in the host's own words (its name, what happens to it, its part, the entry where it is taken out of use), or `null` to keep the screens' own |
 | `words` | replacements for any of the screens' own words, per language, for the sentences better said in the host's own terms |
@@ -453,7 +456,17 @@ hides the rows without a mark (it changes no tick and is not kept). The page of 
 its boxes and the roles that hold them by what is saved, searched by a tool's or a box's name. It reads nothing more
 than People & access already holds.
 
-Leaving a role's page with changes not saved, to another role too, asks first in place (with or without tools).
+Leaving a role's page or a user type's with changes not saved asks first in place: any way through the app, the
+workspace menu and Sign out included (with or without tools). A reload or a closed tab asks with the browser's own
+question.
+
+**A box that needs another** is `roles.needs`, a list of which permission is no use without which, by full name:
+`{ 'stock/item:edit': 'stock/item:view' }`. On a role's page and on a user type's, ticking a box ticks what it needs,
+and what that needs in turn; the needed box then cannot be unticked, and says which boxes need it, until the last of
+them is unticked, which leaves it ticked. A role or user type saved with one and not the other says so on the box:
+opening it changes nothing, and the next save ticks it. A need whose box the workspace does not have is left out.
+Boxes that need one another in a circle do not hold each other. With only the marked boxes shown, a box the needs
+speak of or have just ticked is shown too.
 
 **A setting that names a role** is `roles.settings`: each lists under the roles as its word and a choice among the
 workspace's roles, read when Roles opens (once a visit) and written at once when a role is chosen. `word`, `note`,
@@ -512,7 +525,9 @@ moves to this release gets, with no option to set:
   workspace, a notice that cannot be closed names both and offers *Reload*; if in none, the page loads again at once.
   The refused call still fails for whoever made it. The workspace the page was opened for is kept in memory only, for the life of the page.
 - **Two lines over the page**, each said once and then reported to the coordinator (`DELETE /me/workspace-notice`): the
-  person's access to a workspace has ended (`workspaceEnded`), and a workspace they chose is gone (`workspaceGone`).
+  person's access to a workspace has ended (`workspaceEnded`), and a workspace they chose is gone (`workspaceGone`). On
+  the page to choose, where there is no current workspace to name, a gone one is said as access ended. The coordinator
+  is told only by a page that drew every line it holds: not by a tab opened to sign in again, nor behind the first run.
   With one workspace left and none current, the sign-in for it starts by itself, once per page load.
 - **People & access** words the refusal of ending the access of the deployment's last administrator (`409`
   `err:membership:last_deployment_admin`) in a sentence of its own.

@@ -706,12 +706,12 @@ describe('People & access › Users', () => {
 
     stub({ [`DELETE ${R}/users/m4?tenant=W-1`]: refusal })
     const latvian = await render({ url: '/people/users/m4', locale: 'lv' })
-    await button(latvian.wrapper, 'Atņemt visu piekļuvi').trigger('click')
+    await button(latvian.wrapper, 'Noņemt visu piekļuvi').trigger('click')
     await settle(latvian.wrapper)
-    await button(latvian.wrapper, 'Atņemt').trigger('click')
+    await button(latvian.wrapper, 'Noņemt').trigger('click')
     await settle(latvian.wrapper)
     expect(latvian.wrapper.get('[data-said="refused"]').text()).toBe(
-      'Kārlis Picker ir šī izvietojuma pēdējais administrators, tāpēc piekļuve netika noņemta. Vispirms pievienojiet vēl vienu sadaļā Izvietojums › Izvietojuma administratori.',
+      'Šī izvietojuma pēdējais administrators: Kārlis Picker. Piekļuve netika noņemta. Vispirms pievienojiet vēl vienu sadaļā Izvietojums › Izvietojuma administratori.',
     )
   })
 
@@ -1205,6 +1205,129 @@ describe('People & access › User types', () => {
     expect(writes()).toEqual([{ method: 'PUT', url: `${T}/corporate-login-default`, body: { userTypeId: 't-floor' } }])
     expect(wrapper.get('[data-said="said"]').text()).toBe('Saved: people arriving through the corporate login get this from now on.')
     expect([reads('/access'), reads('/roles'), reads('/user-types')]).toEqual([1, 1, 2])
+  })
+})
+
+describe('People & access › leaving a user type with changes not saved', () => {
+  const asked = (w: W) => w.find('[data-ask="leave"]')
+  const answer = async (s: Shown, words: string) => {
+    await asked(s.wrapper)
+      .findAll('button')
+      .find((b) => norm(b.text()) === words)!
+      .trigger('click')
+    await settle(s.wrapper)
+  }
+  const path = (s: Shown) => s.router.currentRoute.value.path
+  const nameOf = (w: W) => (w.get('#type-name').element as HTMLInputElement).value
+  const renamed = async () => {
+    const s = await render({ url: '/people/user-types/t-floor' })
+    await s.wrapper.get('#type-name').setValue('Shop floor')
+
+    return s
+  }
+  const follow = async (s: Shown, selector: string) => {
+    await s.wrapper.get(selector).trigger('click', { button: 0 })
+    await settle(s.wrapper)
+  }
+  const cancelLink = '[data-type-form] div.flex a[href="/people/user-types"]'
+
+  it.each([
+    ['Cancel', cancelLink],
+    ['Back', '[data-type-form] header a[href="/people/user-types"]'],
+  ])('%s asks first; staying keeps what was typed, leaving drops it', async (_way, link) => {
+    stub()
+    const s = await renamed()
+    await follow(s, link)
+    expect(norm(asked(s.wrapper).text())).toContain('The changes to this user type are not saved. Leave?')
+    expect(path(s)).toBe('/people/user-types/t-floor')
+    await answer(s, 'Stay')
+    expect(asked(s.wrapper).exists()).toBe(false)
+    expect(nameOf(s.wrapper)).toBe('Shop floor')
+    await follow(s, link)
+    await answer(s, 'Leave without saving')
+    expect(path(s)).toBe('/people/user-types')
+    await go(s, '/people/user-types/t-floor')
+    expect(nameOf(s.wrapper)).toBe('Floor')
+    expect(writes()).toEqual([])
+  })
+
+  it('a tab and the browser’s back ask too', async () => {
+    stub()
+    const s = await render({ url: '/people/user-types' })
+    await go(s, '/people/user-types/t-floor')
+    await s.wrapper.get('#type-for').setValue('People on the floor')
+    await s.wrapper.get('[role="tab"]:nth-child(1)').trigger('click')
+    await settle(s.wrapper)
+    expect(asked(s.wrapper).exists()).toBe(true)
+    await answer(s, 'Stay')
+    s.router.back()
+    await settle(s.wrapper)
+    expect(asked(s.wrapper).exists()).toBe(true)
+    expect(path(s)).toBe('/people/user-types/t-floor')
+    await answer(s, 'Leave without saving')
+    expect(path(s)).toBe('/people/user-types')
+  })
+
+  it('a ticked box alone is a change, and so is a name typed for a new user type', async () => {
+    stub()
+    const s = await render({ url: '/people/user-types/t-floor' })
+    await s.wrapper.get('[data-box="orders/order:create"] input').setValue(true)
+    await go(s, '/people/user-types/t-lead')
+    expect(path(s)).toBe('/people/user-types/t-floor')
+    await answer(s, 'Leave without saving')
+    await go(s, '/people/user-types/new')
+    await s.wrapper.get('#type-name').setValue('Office')
+    await go(s, '/people/user-types')
+    expect(asked(s.wrapper).exists()).toBe(true)
+    expect(path(s)).toBe('/people/user-types/new')
+  })
+
+  it('asks nothing with nothing changed, or with a change undone', async () => {
+    stub()
+    const s = await render({ url: '/people/user-types/new' })
+    await go(s, '/people/user-types/t-clerk')
+    expect(path(s)).toBe('/people/user-types/t-clerk')
+    await s.wrapper.get('[data-box="orders/order:create"] input').setValue(false)
+    await s.wrapper.get('[data-box="orders/order:create"] input').setValue(true)
+    await s.wrapper.get('#type-name').setValue('Clerk ')
+    await follow(s, cancelLink)
+    expect(path(s)).toBe('/people/user-types')
+  })
+
+  it('asks nothing after a save, of a change or of a new one', async () => {
+    const made = { id: 't-new', name: 'Office', description: '', permissions: [], corporateLoginDefault: false, workspaceDefault: false }
+    const after = userTypes().map((u) => (u.id === 't-floor' ? { ...u, name: 'Shop floor' } : u))
+    stub({
+      [`GET ${T}/user-types`]: [
+        { status: 200, body: { userTypes: userTypes() } },
+        { status: 200, body: { userTypes: after } },
+        { status: 200, body: { userTypes: [...after, made] } },
+      ],
+      [`PUT ${T}/user-types/t-floor`]: { status: 200, body: {} },
+      [`POST ${T}/user-types`]: { status: 200, body: { id: 't-new' } },
+    })
+    const s = await renamed()
+    await s.wrapper.get('[data-act="save-type"]').trigger('click')
+    await settle(s.wrapper)
+    await go(s, '/people/user-types/new')
+    expect(path(s)).toBe('/people/user-types/new')
+    await s.wrapper.get('#type-name').setValue('Office')
+    await s.wrapper.get('[data-act="save-type"]').trigger('click')
+    await settle(s.wrapper)
+    expect(path(s)).toBe('/people/user-types/t-new')
+    expect(asked(s.wrapper).exists()).toBe(false)
+  })
+
+  it('asks nothing of a user type just deleted, also when the list could not be read again', async () => {
+    stub({
+      [`GET ${T}/user-types`]: [{ status: 200, body: { userTypes: userTypes() } }, { status: 500, body: {} }],
+      [`DELETE ${T}/user-types/t-floor`]: { status: 200, body: {} },
+    })
+    const s = await renamed()
+    await s.wrapper.get('[data-act="delete-type"]').trigger('click')
+    await settle(s.wrapper)
+    expect(asked(s.wrapper).exists()).toBe(false)
+    expect(path(s)).toBe('/people/user-types')
   })
 })
 

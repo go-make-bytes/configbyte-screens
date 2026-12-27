@@ -20,6 +20,8 @@ import ToolsLink from './ToolsLink.vue'
 import ToolStar from './ToolStar.vue'
 import { useAssistantTools } from './useAssistantTools'
 import { useBoxes } from './useBoxes'
+import { useLeaveAsk } from './useLeaveAsk'
+import { useNeeds } from './useNeeds'
 
 /** The role open: its id, or empty for one being made. */
 const props = defineProps<{ roleId: string }>()
@@ -44,10 +46,14 @@ const name = ref('')
 const description = ref('')
 const ticked = ref(new Set<string>())
 
+/** What the form was last drawn from or saved as. "Unsaved" is measured against this, never against the list read since. */
+const drawnFrom = ref({ name: '', description: '', ticks: new Set<string>() })
+
 function reset() {
-  name.value = role.value?.name ?? ''
-  description.value = role.value?.description ?? ''
-  ticked.value = new Set(savedShown.value)
+  drawnFrom.value = { name: role.value?.name ?? '', description: role.value?.description ?? '', ticks: new Set(savedShown.value) }
+  name.value = drawnFrom.value.name
+  description.value = drawnFrom.value.description
+  ticked.value = new Set(drawnFrom.value.ticks)
 }
 
 // Draw the page from the role once the boxes are known; a role just made takes the place of the form that made it.
@@ -67,16 +73,11 @@ onMounted(() => {
   void people.readSettings(options.roles?.settings ?? [])
 })
 
-function tick(box: Box, on: boolean) {
-  const next = new Set(ticked.value)
-  if (on) next.add(box.name)
-  else next.delete(box.name)
-  ticked.value = next
-}
-
 function boxLabel(box: Box): string {
   return box.field ? t(w('fieldBox'), { field: box.field.name }) : box.label
 }
+
+const { notes, missing, tick, complete } = useNeeds(() => groups.value.flatMap((g) => g.boxes), ticked, boxLabel)
 
 /**
  * What a field's box hands out, said before Save: under a box just ticked, and
@@ -95,16 +96,16 @@ function guard(box: Box): string {
   return t(now.key, { field: field.name, ...(now.values ?? {}) })
 }
 
-const boxesChanged = computed(() => !sameSet(ticked.value, savedShown.value))
-const wordsChanged = computed(() => name.value.trim() !== (role.value?.name ?? '') || description.value.trim() !== (role.value?.description ?? ''))
+const boxesChanged = computed(() => !sameSet(ticked.value, drawnFrom.value.ticks))
+const wordsChanged = computed(() => name.value.trim() !== drawnFrom.value.name || description.value.trim() !== drawnFrom.value.description)
 /** Each box ticked or unticked is one change; the name and what it is for together are one more. */
 const changes = computed(() => {
   let n = wordsChanged.value ? 1 : 0
-  for (const b of shown.value) if (ticked.value.has(b) !== savedShown.value.has(b)) n += 1
+  for (const b of shown.value) if (ticked.value.has(b) !== drawnFrom.value.ticks.has(b)) n += 1
 
   return n
 })
-const canSave = computed(() => name.value.trim() !== '' && (creating.value || changes.value > 0))
+const canSave = computed(() => name.value.trim() !== '' && (creating.value || changes.value > 0 || missing.value))
 
 function cancel() {
   reset()
@@ -112,6 +113,9 @@ function cancel() {
 }
 
 async function save() {
+  complete()
+  /** The role this save is of: another may be open by the time it is answered. */
+  const at = props.roleId
   const permissions = wholeSet({
     shown: shown.value,
     ticked: ticked.value,
@@ -119,57 +123,27 @@ async function save() {
     fieldBoxes: people.fields ? people.fields.map((f) => f.permission) : null,
     families: fieldFamilies(people.services),
   })
+  const sent = { name: name.value.trim(), description: description.value.trim(), ticks: new Set([...permissions].filter((n) => shown.value.has(n))) }
   const id = await people.saveRole({
     id: role.value?.id ?? '',
-    name: name.value.trim(),
-    was: role.value?.name ?? '',
-    description: description.value.trim(),
-    wasDescription: role.value?.description ?? '',
+    name: sent.name,
+    was: drawnFrom.value.name,
+    description: sent.description,
+    wasDescription: drawnFrom.value.description,
     permissions,
     changed: creating.value ? permissions.length > 0 : boxesChanged.value || !sameSet(permissions, saved.value),
   })
+  // What was sent is what the register holds now, whether or not the list could be read again.
+  const here = !!id && props.roleId === at
+  if (here) drawnFrom.value = sent
+  const meanwhile = here ? landed() : null
   // A role just made is saved, though this form still holds what was typed: moving to its page asks nothing.
   if (id && creating.value) await pass(() => router.replace({ name: PEOPLE_ROLE, params: { id } }))
+  await meanwhile?.()
 }
 
-// Leaving a role with changes not saved asks first, in place: every way out of
-// this page, to another role too. Moving about inside the page asks nothing.
-const askedFor = ref('')
-let passing = false
-
-async function pass(go: () => Promise<unknown>) {
-  passing = true
-  try {
-    await go()
-  } finally {
-    passing = false
-  }
-}
-
-const stopAsking = router.beforeEach((to, from) => {
-  if (passing || (from.name !== PEOPLE_ROLE && from.name !== PEOPLE_ROLE_NEW)) return true
-  if (to.name === from.name && to.params.id === from.params.id) return true
-  // A role that is gone, just deleted say, has nothing left to keep.
-  if ((!creating.value && !role.value) || changes.value === 0) return true
-  askedFor.value = to.fullPath
-
-  return false
-})
-onBeforeUnmount(stopAsking)
-
-async function leave() {
-  const to = askedFor.value
-  askedFor.value = ''
-  await pass(() => router.push(to))
-}
-
-// Nothing left to lose, after Save or Cancel: the question goes.
-watch(
-  () => changes.value === 0,
-  (none) => {
-    if (none) askedFor.value = ''
-  },
-)
+// A role that is gone, just deleted say, has nothing left to keep.
+const { askedFor, pass, leave, stay, landed } = useLeaveAsk([PEOPLE_ROLE, PEOPLE_ROLE_NEW], () => (creating.value || !!role.value) && changes.value > 0)
 
 async function remove() {
   const gone = role.value
@@ -181,7 +155,7 @@ async function remove() {
 }
 
 const tickedIn = (g: ShownGroup) => g.boxes.filter((b) => ticked.value.has(b.name)).length
-const fresh = (b: Box) => ticked.value.has(b.name) && !savedShown.value.has(b.name)
+const fresh = (b: Box) => ticked.value.has(b.name) && !drawnFrom.value.ticks.has(b.name)
 
 const subtitle = computed(() => {
   const kind = !creating.value && role.value?.seed ? t(w('shipped')) : t(w('made'))
@@ -203,10 +177,20 @@ const flashed = ref('')
 const card = ref<HTMLElement | null>(null)
 let flashTimer: ReturnType<typeof setTimeout> | undefined
 
+/**
+ * With the switch on a row stays when it is marked, and also when the needs have something to say of it,
+ * name it when it is ticked, or have just ticked it, so that nothing a tick brought with it is saved unseen.
+ */
+const neededBoxes = computed(() => new Set(Object.values(options.roles?.needs ?? {})))
+/** The boxes a row's note names as needing it. */
+const named = computed(() => new Set([...notes.value.values()].flatMap((n) => n.by)))
+const kept = (b: Box) =>
+  marked.value.has(b.name) || notes.value.has(b.name) || (ticked.value.has(b.name) && named.value.has(b.name)) || (fresh(b) && neededBoxes.value.has(b.name))
+
 /** The groups with the rows the switch leaves; a group with none is not drawn. */
 const drawn = computed(() =>
   groups.value
-    .map((g) => ({ ...g, rows: onlyMarked.value ? g.boxes.filter((b) => marked.value.has(b.name)) : g.boxes }))
+    .map((g) => ({ ...g, rows: onlyMarked.value ? g.boxes.filter(kept) : g.boxes }))
     .filter((g) => g.rows.length > 0),
 )
 const markedIn = (g: ShownGroup) => g.boxes.filter((b) => marked.value.has(b.name))
@@ -285,7 +269,7 @@ watch(
         danger
         data-ask="leave"
         @confirm="leave"
-        @keep="askedFor = ''"
+        @keep="stay"
       />
 
       <SaidLine v-if="people.said" :said="people.said" class="mt-3" />
@@ -339,7 +323,7 @@ watch(
         v-for="g in drawn"
         :key="g.key"
         class="mt-3 overflow-hidden rounded-card border border-line bg-surface"
-        :open="onlyMarked || tickedIn(g) > 0 || g.key.startsWith('fields-')"
+        :open="onlyMarked || tickedIn(g) > 0 || g.key.startsWith('fields-') || g.rows.some((b) => notes.has(b.name))"
       >
         <summary class="cursor-pointer px-[18px] py-3 @max-[560px]:px-3">
           <span class="text-[14.5px] font-semibold">{{ g.title }}</span>
@@ -364,10 +348,27 @@ watch(
         >
           <div class="flex items-start gap-2.5">
             <label class="flex min-w-0 flex-1 items-start gap-2.5 py-[9px]">
-              <input type="checkbox" class="mt-1" :checked="ticked.has(b.name)" @change="tick(b, ($event.target as HTMLInputElement).checked)" />
+              <input
+                type="checkbox"
+                class="mt-1 aria-disabled:cursor-default aria-disabled:opacity-50"
+                :checked="ticked.has(b.name)"
+                :aria-disabled="notes.get(b.name)?.held || undefined"
+                :aria-describedby="notes.get(b.name) ? `${uid}-why-${b.name}` : undefined"
+                @click="notes.get(b.name)?.held && $event.preventDefault()"
+                @change="tick(b.name, ($event.target as HTMLInputElement).checked)"
+              />
               <span class="min-w-0">
                 {{ boxLabel(b) }}
                 <small v-if="b.retired" class="ml-1 text-faint">{{ t(w('retired')) }}</small>
+                <span
+                  v-if="notes.get(b.name)"
+                  :id="`${uid}-why-${b.name}`"
+                  class="mt-0.5 block text-[12.5px]"
+                  :class="notes.get(b.name)!.held ? 'text-muted-strong' : 'text-status-blocked-fg'"
+                  data-need-why
+                >
+                  {{ notes.get(b.name)!.text }}
+                </span>
                 <span
                   v-if="guard(b)"
                   class="mt-1 block rounded-chip border border-status-approaching-border bg-status-approaching-bg px-2 py-1 text-[12.5px] text-status-approaching-fg"

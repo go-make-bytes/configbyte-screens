@@ -604,13 +604,13 @@ describe('A company › its administrators', () => {
 describe('A company › its starting configuration', () => {
   const answerOf = (outcome: string, sections: Record<string, unknown> = {}) => ({ status: 200, body: { configuration: { name: 'metal-fabrication', outcome, sections } } })
 
-  it('offers a choice of the prepared files and Apply this file while nobody of the company has signed in', async () => {
+  it('offers a choice of the prepared files and Apply this file while nobody of the company has access', async () => {
     stub()
     const { wrapper } = await render()
     const block = wrapper.get('[data-block="starting-configuration"]')
     expect(block.findAll('option').map((o) => o.text())).toEqual(['metal-fabrication', 'office-work'])
     expect(block.get('[data-act="apply-file"]').text()).toBe('Apply this file')
-    expect(block.get('[data-note="only-until"]').text()).toBe('Possible only until somebody of «Kalve Ltd» signs in.')
+    expect(block.get('[data-note="only-until"]').text()).toBe('Possible only until somebody of «Kalve Ltd» has access.')
   })
 
   it('says where the files come from when none is prepared, and offers no control', async () => {
@@ -631,11 +631,11 @@ describe('A company › its starting configuration', () => {
     expect(wrapper.get('[data-block="starting-configuration"]').findAll('option')).toHaveLength(2)
   })
 
-  it('says the configuration is the company’s own once somebody has signed in, with no control and no file read', async () => {
+  it('says the configuration is the company’s own once the company has its first person, with no control and no file read', async () => {
     stub({ [`GET ${C}`]: { status: 200, body: { company: company({ entered: true }) } } })
     const { wrapper } = await render()
     const block = wrapper.get('[data-block="starting-configuration"]')
-    expect(block.get('[data-note="entered"]').text()).toContain('Somebody of «Kalve Ltd» has signed in, so its configuration is theirs now.')
+    expect(block.get('[data-note="entered"]').text()).toContain('«Kalve Ltd» has had its first person, so its configuration is theirs now.')
     expect(block.find('select, button').exists()).toBe(false)
     expect(reads(`${AREA}/configurations`)).toBe(0)
   })
@@ -658,6 +658,149 @@ describe('A company › its starting configuration', () => {
     expect(band.get('[data-part="orders"]').text()).toContain('2 changes made')
     expect(reads(C)).toBe(2)
     expect(wrapper.get('[data-note="again"]').text()).toContain('The same file a second time is refused')
+  })
+
+  const refusedAnswer = () => answerOf('refused', { orders: { status: 'refused' } })
+  const stillApplied = '«metal-fabrication» is applied. The same file a second time is refused: its items are already here.'
+  const again = (wrapper: W) => norm(wrapper.get('[data-note="again"]').text())
+  const press = async (wrapper: W) => {
+    await wrapper.get('[data-act="apply-file"]').trigger('click')
+    await settle(wrapper)
+  }
+  /** The page of a company whose opening started it from a file, with what became of it. */
+  const opened = async (outcome: 'applied' | 'refused') => {
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    useDeployment().landed = { id: 'c2', file: 'metal-fabrication', configuration: { name: 'metal-fabrication', outcome, sections: {} } }
+
+    return render({ pinia })
+  }
+
+  it('goes on saying the file is applied when the same file is applied again and refused', async () => {
+    stub({ [`POST ${C}/configuration`]: [answerOf('applied'), refusedAnswer()] })
+    const { wrapper } = await render()
+    await press(wrapper)
+    expect(again(wrapper)).toBe(stillApplied)
+    await press(wrapper)
+    expect(wrapper.get('[data-block="configuration"]').attributes('data-outcome')).toBe('refused')
+    expect(again(wrapper)).toBe(stillApplied)
+  })
+
+  it('says the same of a file applied at the company’s opening, before and after it is refused a second time', async () => {
+    stub({ [`POST ${C}/configuration`]: refusedAnswer() })
+    const { wrapper } = await opened('applied')
+    expect(again(wrapper)).toBe(stillApplied)
+    await press(wrapper)
+    expect(wrapper.get('[data-block="configuration"]').attributes('data-outcome')).toBe('refused')
+    expect(again(wrapper)).toBe(stillApplied)
+  })
+
+  it('says of no file that it is applied when it was refused, at the opening or here', async () => {
+    stub({ [`POST ${C}/configuration`]: refusedAnswer() })
+    const { wrapper } = await opened('refused')
+    expect(wrapper.find('[data-note="again"]').exists()).toBe(false)
+    await press(wrapper)
+    expect(wrapper.find('[data-note="again"]').exists()).toBe(false)
+  })
+
+  it.each([
+    ['from this page', 'here'],
+    ['at its opening', 'opening'],
+  ])('still says the file applied %s is applied when the page is left and opened again', async (_case, how) => {
+    stub({ [`POST ${C}/configuration`]: answerOf('applied') })
+    const first = how === 'here' ? await render() : await opened('applied')
+    if (how === 'here') await press(first.wrapper)
+    first.wrapper.unmount()
+    const { wrapper } = await render({ pinia: first.pinia })
+    await show(wrapper)
+    expect(again(wrapper)).toBe(stillApplied)
+    expect(beforeInvite(wrapper).exists()).toBe(false)
+  })
+
+  it('does not carry the applied file to another company’s page', async () => {
+    const other = `${AREA}/companies/c3`
+    stub({
+      [`POST ${C}/configuration`]: answerOf('applied'),
+      [`GET ${other}`]: { status: 200, body: { company: company({ id: 'c3', name: 'Ozols SIA' }) } },
+    })
+    const { wrapper, router } = await render()
+    await press(wrapper)
+    await router.push('/deployment/companies/c3')
+    await settle(wrapper)
+    expect(wrapper.get('h1').text()).toBe('Ozols SIA')
+    expect(wrapper.find('[data-note="again"]').exists()).toBe(false)
+  })
+
+  const fileFirst = 'Apply the starting file, if there is one, before you invite: once somebody of the company has access, it can no longer be applied.'
+  const beforeInvite = (wrapper: W) => wrapper.find('[data-block="administrators"] [data-note="before-invite"]')
+
+  it('says beside the invitation to apply the file first, tied to the button and the form, and still invites', async () => {
+    stub({ [`POST ${C}/administrators`]: { status: 201, body: {} } })
+    const { wrapper } = await render()
+    await show(wrapper)
+    const line = beforeInvite(wrapper)
+    expect(norm(line.text())).toBe(fileFirst)
+    const invite = wrapper.get('[data-act="invite-open"]')
+    expect(invite.attributes('aria-describedby')).toBe(line.attributes('id'))
+    expect((invite.element as HTMLButtonElement).disabled).toBe(false)
+    await invite.trigger('click')
+    await settle(wrapper)
+    expect(norm(beforeInvite(wrapper).text())).toBe(fileFirst)
+    expect(wrapper.get('[data-block="invite"]').attributes('aria-describedby')).toBe(beforeInvite(wrapper).attributes('id'))
+    await wrapper.get('#company-invite-name').setValue('Ilmārs Tests')
+    await wrapper.get('#company-invite-code').setValue(shownCode)
+    await wrapper.get('[data-act="invite"]').trigger('click')
+    await settle(wrapper)
+    expect(writes()).toHaveLength(1)
+  })
+
+  it.each([
+    ['the company has its first person', { [`GET ${C}`]: { status: 200, body: { company: company({ entered: true }) } } }],
+    ['no file is prepared', { [`GET ${AREA}/configurations`]: { status: 200, body: { configurations: [] } } }],
+  ])('has no such line when %s', async (_case, extra) => {
+    stub(extra)
+    const { wrapper } = await render()
+    await show(wrapper)
+    expect(beforeInvite(wrapper).exists()).toBe(false)
+    expect(wrapper.get('[data-act="invite-open"]').attributes('aria-describedby')).toBeUndefined()
+  })
+
+  it('takes the line away once a file is applied from this page, and not when it was refused', async () => {
+    stub({ [`POST ${C}/configuration`]: [refusedAnswer(), answerOf('applied')] })
+    const { wrapper } = await render()
+    await show(wrapper)
+    await press(wrapper)
+    expect(beforeInvite(wrapper).exists()).toBe(true)
+    await press(wrapper)
+    expect(beforeInvite(wrapper).exists()).toBe(false)
+  })
+
+  it.each([
+    ['applied', false],
+    ['refused', true],
+  ] as const)('after a file %s at the company’s opening shows the line: %s', async (outcome, shown) => {
+    stub()
+    const { wrapper } = await opened(outcome)
+    await show(wrapper)
+    expect(beforeInvite(wrapper).exists()).toBe(shown)
+  })
+
+  it('does not say a person signed in when the person invited is already known', async () => {
+    stub({
+      [`GET ${C}`]: [{ status: 200, body: { company: company() } }, { status: 200, body: { company: company({ entered: true }) } }],
+      [`POST ${C}/administrators`]: { status: 201, body: {} },
+    })
+    const { wrapper } = await render()
+    await show(wrapper)
+    await wrapper.get('[data-act="invite-open"]').trigger('click')
+    await settle(wrapper)
+    await wrapper.get('#company-invite-name').setValue('Ilmārs Tests')
+    await wrapper.get('#company-invite-code').setValue(shownCode)
+    await wrapper.get('[data-act="invite"]').trigger('click')
+    await settle(wrapper)
+    const entered = norm(wrapper.get('[data-note="entered"]').text())
+    expect(entered).toContain('«Kalve Ltd» has had its first person, so its configuration is theirs now.')
+    expect(entered).not.toContain('signed in')
   })
 
   it('never reads a 200 as a success: a refused file is a band of its own, its refused part and the parts held back in words', async () => {

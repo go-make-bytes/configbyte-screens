@@ -132,6 +132,8 @@ export const useDeployment = defineStore('configbyte-deployment', {
     configurationsState: 'idle' as ReadState,
     /** What became of the last file applied to the company open. */
     configuration: null as Configuration | null,
+    /** The starting file known to be in force, by company, for as long as the app is open: no read says it. */
+    appliedFiles: {} as Record<string, string>,
 
     /** The company's administrators: hidden until somebody presses to see them. */
     administrators: [] as Administrator[],
@@ -510,6 +512,7 @@ export const useDeployment = defineStore('configbyte-deployment', {
         const sent = body && typeof body === 'object' ? configurationOf((body as Record<string, unknown>).configuration) : null
         // An answer the screens cannot read is not a success.
         this.configuration = sent ? { ...sent, name: sent.name || file } : { name: file, outcome: 'failed', sections: {} }
+        if (this.configuration.outcome === 'applied') this.appliedFiles[id] = this.configuration.name
         await this.refreshCompany(id)
       } catch (e) {
         if (mine !== visit) return
@@ -589,6 +592,7 @@ export const useDeployment = defineStore('configbyte-deployment', {
     dropPage() {
       this.reset()
       this.landed = null
+      this.appliedFiles = {}
       this.firstRun = null
       this.pinned = ''
       this.tooOldFrom = ''
@@ -680,6 +684,7 @@ export const useDeployment = defineStore('configbyte-deployment', {
       const landed = this.landed
       if (!landed || landed.id !== id) return null
       this.landed = null
+      if (landed.configuration?.outcome === 'applied') this.appliedFiles[id] = landed.configuration.name
 
       return landed
     },

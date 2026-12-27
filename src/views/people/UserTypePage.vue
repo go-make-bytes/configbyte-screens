@@ -3,16 +3,18 @@
 // holds, which are those granted across the whole workspace only. Delete is
 // inside the page, and the register refuses it with the reason while the type is
 // held, is what the corporate login gives, or is given by a position in the chart.
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink, useRouter } from 'vue-router'
-import { Button, buttonVariants, PageHeader, TextField } from 'uibyte'
+import { Button, buttonVariants, ConfirmAsk, PageHeader, TextField } from 'uibyte'
 
 import SaidLine from '../../components/SaidLine.vue'
-import { wholeSet } from '../../lib/boxes'
-import { PEOPLE_USER_TYPE, PEOPLE_USER_TYPES } from '../../routes'
+import { sameSet, wholeSet } from '../../lib/boxes'
+import { PEOPLE_USER_TYPE, PEOPLE_USER_TYPE_NEW, PEOPLE_USER_TYPES } from '../../routes'
 import { usePeople } from '../../stores/people'
 import { useBoxes } from './useBoxes'
+import { useLeaveAsk } from './useLeaveAsk'
+import { useNeeds } from './useNeeds'
 
 /** The user type open: its id, or empty for one being made. */
 const props = defineProps<{ typeId: string }>()
@@ -33,10 +35,14 @@ const name = ref('')
 const description = ref('')
 const ticked = ref(new Set<string>())
 
+/** What the form was last drawn from or saved as. "Unsaved" is measured against this, never against the list read since. */
+const drawnFrom = ref({ name: '', description: '', ticks: new Set<string>() })
+
 function reset() {
-  name.value = type.value?.name ?? ''
-  description.value = type.value?.description ?? ''
-  ticked.value = new Set(type.value?.permissions ?? [])
+  drawnFrom.value = { name: type.value?.name ?? '', description: type.value?.description ?? '', ticks: new Set(type.value?.permissions ?? []) }
+  name.value = drawnFrom.value.name
+  description.value = drawnFrom.value.description
+  ticked.value = new Set(drawnFrom.value.ticks)
 }
 watch(() => props.typeId, reset, { immediate: true })
 
@@ -54,17 +60,27 @@ onMounted(() => {
   void people.ensurePositions()
 })
 
+const uid = useId()
+
 const givenBy = computed(() => people.positions.filter((p) => p.userTypeId === props.typeId).map((p) => p.name))
 
-function tick(box: string, on: boolean) {
-  const next = new Set(ticked.value)
-  if (on) next.add(box)
-  else next.delete(box)
-  ticked.value = next
-}
+const { notes, tick, complete } = useNeeds(() => boxes.value, ticked, (b) => b.label)
+
+/** Something typed or ticked that the user type, or the form for a new one, does not hold. */
+const changed = computed(
+  () =>
+    name.value.trim() !== drawnFrom.value.name ||
+    description.value.trim() !== drawnFrom.value.description ||
+    !sameSet(ticked.value, drawnFrom.value.ticks),
+)
+// A user type that is gone, just deleted say, has nothing left to keep.
+const { askedFor, pass, leave, stay, landed } = useLeaveAsk([PEOPLE_USER_TYPE, PEOPLE_USER_TYPE_NEW], () => (creating.value || !!type.value) && changed.value)
 
 async function save() {
   if (name.value.trim() === '') return
+  complete()
+  /** The user type this save is of: another may be open by the time it is answered. */
+  const at = props.typeId
   const permissions = wholeSet({
     shown: new Set(boxes.value.map((b) => b.name)),
     ticked: ticked.value,
@@ -72,18 +88,25 @@ async function save() {
     fieldBoxes: null,
     families: new Set(),
   })
+  const sent = { name: name.value.trim(), description: description.value.trim(), ticks: new Set(permissions) }
   const id = await people.saveUserType({
     id: type.value?.id ?? '',
-    name: name.value.trim(),
-    was: type.value?.name ?? '',
-    description: description.value.trim(),
+    name: sent.name,
+    was: drawnFrom.value.name,
+    description: sent.description,
     permissions,
   })
-  if (id && creating.value) await router.replace({ name: PEOPLE_USER_TYPE, params: { id } })
+  // What was sent is what the register holds now, whether or not the list could be read again.
+  const here = !!id && props.typeId === at
+  if (here) drawnFrom.value = sent
+  const meanwhile = here ? landed() : null
+  // One just made is saved, though this form still holds what was typed: moving to its page asks nothing.
+  if (id && creating.value) await pass(() => router.replace({ name: PEOPLE_USER_TYPE, params: { id } }))
+  await meanwhile?.()
 }
 
 async function remove() {
-  if (type.value && (await people.deleteUserType(type.value))) await router.push({ name: PEOPLE_USER_TYPES })
+  if (type.value && (await people.deleteUserType(type.value))) await pass(() => router.push({ name: PEOPLE_USER_TYPES }))
 }
 </script>
 
@@ -104,6 +127,19 @@ async function remove() {
       </Button>
     </div>
 
+    <ConfirmAsk
+      v-if="askedFor"
+      :key="askedFor"
+      class="mt-3"
+      :question="t(w('leaveAsk'))"
+      :confirm-label="t(w('leaveDo'))"
+      :keep-label="t(w('leaveKeep'))"
+      danger
+      data-ask="leave"
+      @confirm="leave"
+      @keep="stay"
+    />
+
     <SaidLine v-if="people.said" :said="people.said" class="mt-3" />
 
     <div class="mt-4 grid gap-3.5 rounded-card border border-line bg-surface px-[18px] py-4">
@@ -112,8 +148,27 @@ async function remove() {
       <fieldset>
         <legend class="mb-1 text-[13px] text-muted-strong">{{ t(w('form.holds')) }}</legend>
         <label v-for="b in boxes" :key="b.name" class="mt-1.5 flex items-start gap-2 text-[13.5px]" :data-box="b.name">
-          <input type="checkbox" class="mt-1" :checked="ticked.has(b.name)" @change="tick(b.name, ($event.target as HTMLInputElement).checked)" />
-          <span>{{ b.label }}</span>
+          <input
+            type="checkbox"
+            class="mt-1 aria-disabled:cursor-default aria-disabled:opacity-50"
+            :checked="ticked.has(b.name)"
+            :aria-disabled="notes.get(b.name)?.held || undefined"
+            :aria-describedby="notes.get(b.name) ? `${uid}-why-${b.name}` : undefined"
+            @click="notes.get(b.name)?.held && $event.preventDefault()"
+            @change="tick(b.name, ($event.target as HTMLInputElement).checked)"
+          />
+          <span class="min-w-0">
+            {{ b.label }}
+            <span
+              v-if="notes.get(b.name)"
+              :id="`${uid}-why-${b.name}`"
+              class="mt-0.5 block text-[12.5px]"
+              :class="notes.get(b.name)!.held ? 'text-muted-strong' : 'text-status-blocked-fg'"
+              data-need-why
+            >
+              {{ notes.get(b.name)!.text }}
+            </span>
+          </span>
         </label>
       </fieldset>
     </div>

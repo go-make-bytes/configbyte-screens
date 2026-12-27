@@ -43,6 +43,7 @@ import { isSignInTab, ownAddress, takeReturn } from './lib/again'
 import { whenSignInEnds } from './lib/api'
 import { here, keptRoute, QUIET_MARKER, whenReturned, withoutMarker } from './lib/quiet'
 import { takeSignedOut, wayName } from './lib/signin'
+import { beforeLeaving, leaveWithoutAsking } from './lib/leaveGuard'
 import { whenWorkspaceMoves, workspaceOpenedFor } from './lib/workspace'
 import { useAdminOptions } from './options'
 import { DEPLOYMENT_ADMINS, DEPLOYMENT_COMPANIES, DEPLOYMENT_SIGN_IN_TAB, EXPORT_IMPORT, HISTORY, PEOPLE_ACCESS } from './routes'
@@ -356,32 +357,42 @@ const startFailedLine = computed(() =>
   session.switchFailed ? { outcome: 'refused' as const, text: t('configbyte.signIn.message.failed') } : null,
 )
 
+const signOutFailedLine = computed(() => (session.signOutFailed ? { outcome: 'refused' as const, text: t(f('logoutFailed')) } : null))
+
 /**
  * Say what the coordinator says once, then tell it so. When the person has one workspace left to go to and
  * their access to the last one ended, the sign-in for it starts by itself, once; the coordinator is told only
  * when the line was settled on a page, so the next page says it if this attempt goes elsewhere.
+ *
+ * Telling forgets both names at once, so it is done only by a page that draws every line there is: never by a
+ * tab opened to sign in, nor while the closed page or the first run stands in front.
  */
 function settleWorkspaces() {
   const me = session.me
-  if (!me) return
+  if (!me || inTab.value) return
+  if ((!session.notAnswering && session.closed) || (!choosing.value && firstRunOwed.value)) return
   const list = me.workspaces ?? []
   const auto = !me.tenant && !!me.workspaceEnded && list.length === 1 && !autoStarted && !session.message && !cameBackMarked
   let said = false
-  const current = currentWorkspaceName.value
-  if (me.workspaceEnded) {
-    const name = me.workspaceEnded
-    if (me.tenant) {
+  if (me.tenant) {
+    const current = currentWorkspaceName.value
+    if (me.workspaceEnded) {
+      const name = me.workspaceEnded
       if (!pageLines.value.some((l) => l.kind === 'ended')) pageLines.value.push({ kind: 'ended', outcome: 'notice', text: t('configbyte.workspace.ended', { name, current }) })
       said = true
-    } else if (list.length > 0) {
-      choiceLine.value = { outcome: 'notice', text: t('configbyte.workspace.endedChoose', { name }) }
+    }
+    if (me.workspaceGone) {
+      const name = me.workspaceGone
+      if (!pageLines.value.some((l) => l.kind === 'gone')) pageLines.value.push({ kind: 'gone', outcome: 'refused', text: t('configbyte.workspace.gone', { name, current }) })
+      said = true
+    }
+  } else if (list.length > 0) {
+    // In no workspace there is none to name as the one stayed in: a chosen one that is gone is said as ended.
+    const names = [...new Set([me.workspaceEnded, me.workspaceGone].filter((n): n is string => !!n))]
+    if (names.length) {
+      choiceLine.value = { outcome: 'notice', text: names.map((name) => t('configbyte.workspace.endedChoose', { name })).join(' ') }
       said = !auto
     }
-  }
-  if (me.workspaceGone && me.tenant) {
-    const name = me.workspaceGone
-    if (!pageLines.value.some((l) => l.kind === 'gone')) pageLines.value.push({ kind: 'gone', outcome: 'refused', text: t('configbyte.workspace.gone', { name, current }) })
-    said = true
   }
   if (said) void session.noteShown()
   if (auto) {
@@ -390,9 +401,43 @@ function settleWorkspaces() {
   }
 }
 watch(
-  () => [session.me?.tenant, session.me?.workspaceEnded, session.me?.workspaceGone, session.me?.workspaces?.length] as const,
+  () =>
+    [session.me?.tenant, session.me?.workspaceEnded, session.me?.workspaceGone, session.me?.workspaces?.length, inTab.value, session.closed, firstRunOwed.value] as const,
   settleWorkspaces,
   { immediate: true },
+)
+
+/**
+ * The menu and Sign out leave the app, which the router does not see: a page with changes not saved is
+ * asked first. The question stands on the page, so the menu a phone opens over it is closed.
+ */
+function leaveBy(go: () => Promise<boolean>) {
+  if (!beforeLeaving(go)) return
+  // The drawer says nothing that closes it from outside, so its own close button is pressed. A key press would
+  // go to whatever lies on top, which is the workspace menu while that is still open.
+  document.querySelector<HTMLElement>(`[role="dialog"] button[aria-label="${t(f('shell.close'))}"]`)?.click()
+}
+const switchTo = (key: string) =>
+  leaveBy(async () => {
+    await session.switchTo(key)
+
+    return !session.switchFailed
+  })
+const signOut = () =>
+  leaveBy(async () => {
+    await session.logout()
+
+    return !session.signOutFailed
+  })
+
+/** A sign-out or a switch that did not happen is said over the page: bring that line into view. */
+const pageTop = ref<HTMLElement | null>(null)
+watch(
+  () => session.signOutFailed || session.switchFailed,
+  (failed) => {
+    if (failed) pageTop.value?.scrollIntoView?.({ block: 'center', behavior: 'instant' })
+  },
+  { flush: 'post' },
 )
 
 /** The workspace the page was opened for is not the one the person works in any more, and the page must not be used. */
@@ -409,6 +454,7 @@ async function checkWorkspace() {
     const opened = workspaceOpenedFor()
     if (!now || !opened) return
     if (!now.tenant) {
+      leaveWithoutAsking()
       window.location.reload()
 
       return
@@ -423,6 +469,7 @@ const stopWatchingWorkspace = whenWorkspaceMoves(() => void checkWorkspace())
 onBeforeUnmount(stopWatchingWorkspace)
 
 function reloadPage() {
+  leaveWithoutAsking()
   window.location.reload()
 }
 
@@ -466,7 +513,7 @@ const labels = computed<ShellLabels>(() => ({
       :lead="t('configbyte.workspace.choose.lead')"
       :list-label="t('configbyte.workspace.choose.list')"
       :sign-out-label="t(f('logout'))"
-      :line="startFailedLine ?? choiceLine"
+      :line="signOutFailedLine ?? startFailedLine ?? choiceLine"
       @choose="(key: string) => session.switchTo(key)"
       @sign-out="session.logout()"
     >
@@ -504,7 +551,7 @@ const labels = computed<ShellLabels>(() => ({
           :label="t(f('shell.workspace'))"
           :current="session.me?.tenant ?? ''"
           :options="scopeOptions"
-          @select="(key: string) => session.switchTo(key)"
+          @select="switchTo"
         />
       </template>
 
@@ -528,7 +575,7 @@ const labels = computed<ShellLabels>(() => ({
                 {{ signedInWith }}
               </span>
             </span>
-            <Button variant="ghost" size="sm" class="justify-start text-console-text hover:bg-white/[0.07]" @click="session.logout()">
+            <Button variant="ghost" size="sm" class="justify-start text-console-text hover:bg-white/[0.07]" @click="signOut">
               {{ t(f('logout')) }}
             </Button>
             <p v-if="session.signOutFailed" role="alert" class="text-[12px] text-status-late">{{ t(f('logoutFailed')) }}</p>
@@ -542,7 +589,8 @@ const labels = computed<ShellLabels>(() => ({
       </div>
 
       <!-- What was said once about a workspace: an access that ended, a chosen one the person is no longer in. -->
-      <div v-if="pageLines.length || startFailedLine" class="mx-auto flex max-w-5xl flex-col gap-2 px-8 pt-6">
+      <div v-if="pageLines.length || startFailedLine || signOutFailedLine" ref="pageTop" class="mx-auto flex max-w-5xl flex-col gap-2 px-8 pt-6">
+        <ActLine v-if="signOutFailedLine" :outcome="signOutFailedLine.outcome" :text="signOutFailedLine.text" data-line="logout-failed" />
         <ActLine v-for="line in pageLines" :key="line.kind" :outcome="line.outcome" :text="line.text" :data-line="`workspace-${line.kind}`" />
         <ActLine v-if="startFailedLine" :outcome="startFailedLine.outcome" :text="startFailedLine.text" data-line="workspace-start-failed" />
       </div>

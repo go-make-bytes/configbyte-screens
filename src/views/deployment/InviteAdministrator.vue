@@ -10,7 +10,8 @@ import { Button, IdentityCodeField, parseIdentityCode, TextField, type CountryGr
 import { COUNTRIES, describeCode } from '../../lib/codes'
 import { useDeployment } from '../../stores/deployment'
 
-const props = defineProps<{ companyId: string }>()
+/** `describedBy`: the id of a line on the page that the form is described by, when there is one. */
+const props = defineProps<{ companyId: string; describedBy?: string }>()
 const emit = defineEmits<{ close: [] }>()
 
 const { t, te } = useI18n()
@@ -94,7 +95,7 @@ const row = 'grid items-baseline gap-x-3.5 gap-y-1 @min-[560px]:grid-cols-[150px
 </script>
 
 <template>
-  <section class="border-t border-line px-[18px] py-4" data-block="invite" :aria-label="t(d('title'))">
+  <section class="border-t border-line px-[18px] py-4" data-block="invite" :aria-label="t(d('title'))" :aria-describedby="describedBy">
     <h3 class="text-[15px] font-semibold">{{ t(d('title')) }}</h3>
 
     <div class="mt-3 grid gap-3">

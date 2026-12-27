@@ -68,6 +68,45 @@ describe('the words these screens carry', () => {
     expect(latvian).not.toMatch(/reģistr/i)
   })
 
+  // A program cannot bend a person's name into the case a Latvian sentence asks for, so the name stands
+  // as it is written: after a colon (or the dot that parts two facts), with the sentence ending there.
+  it('puts a person’s name, in Latvian, where it needs no case ending', () => {
+    // Where `{name}` is not a person's: a workspace, an assistant, a way of signing in, the browser tab's title.
+    const things = [
+      'configbyte.signIn.',
+      'configbyte.workspace.',
+      'configbyte.frame.tab',
+      'configbyte.people.assistants.',
+      'configbyte.people.through',
+      'configbyte.people.said.assistantRenamed',
+      'configbyte.people.said.assistantRemoved',
+      'configbyte.history.lines.directory',
+    ]
+    // Where the name opens a sentence as the one who does or stays, with no word that leans on their gender.
+    const subjects = [
+      'configbyte.people.users.panel.takeAllLead',
+      'configbyte.deployment.company.administrators.removeLead',
+      'configbyte.deployment.admins.removeLead',
+    ]
+    // A name in «quotes» is a thing's: a role, a user type, an assistant, a company.
+    const person = /(?<!«)\{(?:name|person)\}/g
+    const bent = (key: string, value: string) =>
+      [...value.matchAll(person)].some((m) => {
+        const before = value.slice(0, m.index)
+        const after = value.slice(m.index + m[0].length)
+        if (before === '' && subjects.includes(key)) return false
+
+        return !(/[:·] $/.test(before) && /^(?:[.?]| →|$)/.test(after))
+      })
+    const wrong = leaves(lv as Tree).filter(([key, value]) => !things.some((t) => key.startsWith(t)) && bent(key, value))
+    expect(wrong.map(([key]) => key)).toEqual([])
+  })
+
+  // One verb for taking something away.
+  it('takes away, in Latvian, with «noņemt» alone', () => {
+    expect(leaves(lv as Tree).filter(([, v]) => /atņ/i.test(v)).map(([k]) => k)).toEqual([])
+  })
+
   it('keeps every placeholder a word carries in both languages', () => {
     // A plural repeats its placeholder once per form, so each is counted once.
     const holes = (s: string) => [...new Set([...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]))].sort()
