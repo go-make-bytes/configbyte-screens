@@ -247,6 +247,7 @@ export const useAdminSession = defineStore('configbyte-session', {
         this.returnTo = quiet.signedIn(me.subject)
         this.me = me
         this.order = lines.sections.map((l) => l.section)
+        if (this.message === 'ended') this.message = ''
       } catch (e) {
         this.me = null
         this.order = []
@@ -255,7 +256,13 @@ export const useAdminSession = defineStore('configbyte-session', {
         if (!this.closeFor(e)) {
           if (unanswered(e) || !(e instanceof ApiError) || e.status !== 401) this.unreachable = true
           // Nobody is signed in here: before the sign-in page, the authority is asked whether they are.
-          else void this.askQuietly(had ? 'ended' : 'opened')
+          else {
+            // Read before the ask, which keeps the reason again for the page it comes back to.
+            // What a failed sign-in already says stays.
+            const ended = quiet.takeEnded() || had
+            if (ended && !this.message) this.message = 'ended'
+            void this.askQuietly(had ? 'ended' : 'opened')
+          }
         }
       } finally {
         this.resolved = true
@@ -387,7 +394,7 @@ export const useAdminSession = defineStore('configbyte-session', {
     async askQuietly(when: QuietWhen) {
       if (this.asking || this.starting || this.switchTarget) return
       if (isSignInTab() || window.location.pathname === '/deployment/sign-in-again') return
-      if (!quiet.claim(when)) return
+      if (!quiet.claim(when, when === 'ended' || this.message === 'ended')) return
       try {
         this.asking = true
         quiet.keep(addressNow(this.landing))
@@ -398,6 +405,8 @@ export const useAdminSession = defineStore('configbyte-session', {
         window.location.replace(address)
       } catch {
         this.asking = false
+        // The page stayed: what it says of an ended sign-in it says now, and no later one is owed it.
+        quiet.takeEnded()
       }
     },
 
@@ -415,6 +424,7 @@ export const useAdminSession = defineStore('configbyte-session', {
      */
     async start(way: SignInWay, recent = false) {
       this.message = ''
+      quiet.takeEnded()
       try {
         this.starting = true
         // A sign-in asked for as recent keeps its own address, for the page that asked.
@@ -529,6 +539,8 @@ export const useAdminSession = defineStore('configbyte-session', {
      * navigated to the authority and back, so the reason arrives on the address.
      */
     readMarker(marker: string) {
+      // What a failed sign-in says takes the place of an ended one.
+      if (marker) quiet.takeEnded()
       if (marker === 'network' || marker === 'assurance') this.closed = marker
       else this.message = messageOfMarker(marker)
     },

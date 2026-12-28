@@ -128,6 +128,55 @@ describe('reading who is signed in again, for the workspace', () => {
   })
 })
 
+describe('a sign-in that ended, found by the page’s own question', () => {
+  /** Nobody is signed in any more, and a quiet start does not go through. */
+  function nobody() {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        const status = url === `${API}/login/start` ? 500 : 401
+
+        return { ok: false, status, headers: new Headers(), json: async () => ({ code: 'err:configbyte:noSession' }) } as unknown as Response
+      }),
+    )
+  }
+
+  beforeEach(() => window.sessionStorage.clear())
+
+  it('is said when somebody was signed in before it', async () => {
+    const session = useAdminSession()
+    session.me = identity()
+    nobody()
+    await session.resolve()
+    expect(session.message).toBe('ended')
+  })
+
+  it('is not said when nobody was, and nothing was kept', async () => {
+    const session = useAdminSession()
+    nobody()
+    await session.resolve()
+    expect(session.message).toBe('')
+  })
+
+  it('does not write over what a failed sign-in already says', async () => {
+    const session = useAdminSession()
+    session.message = 'cancelled'
+    window.sessionStorage.setItem('configbyte.quiet.ended', '1')
+    nobody()
+    await session.resolve()
+    expect(session.message).toBe('cancelled')
+    expect(window.sessionStorage.getItem('configbyte.quiet.ended')).toBeNull()
+  })
+
+  it('stops being said once somebody is signed in', async () => {
+    const session = useAdminSession()
+    session.message = 'ended'
+    answerMe(identity())
+    await session.resolve()
+    expect(session.message).toBe('')
+  })
+})
+
 describe('who the deployment’s own area is shown to', () => {
   it.each([
     ['a deployment admin on a deployment for many companies', state({ mode: 'saas', admin: true }), true],

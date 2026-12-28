@@ -26,7 +26,7 @@ import {
   type StatusRole,
 } from 'uibyte'
 
-import { belongs, counts, daysAway, isAway, noteStart, PAGE_SIZE, SHOWS, typeInForce, wayOf, type Show } from '../../lib/people'
+import { belongs, counts, daysAway, isAway, notBeenHere, noteStart, PAGE_SIZE, SHOWS, typeInForce, wayOf, type Show } from '../../lib/people'
 import { PEOPLE_ACCESS, PEOPLE_USER } from '../../routes'
 import { usePeople, type Member } from '../../stores/people'
 import SaidLine from '../../components/SaidLine.vue'
@@ -135,9 +135,9 @@ const columns = computed<ListColumn[]>(() => [
   { key: 'last', label: t(w('columns.last')), width: '130px' },
 ])
 
-/** The small mark after a name: not signed in yet, away for a month, or without access. */
+/** The small mark after a name: not signed in here yet, away for a month, or without access. */
 function mark(m: Member): { status: StatusRole; label: string } | null {
-  if (m.status === 'invited') return { status: 'idle', label: t(w('marks.invited')) }
+  if (notBeenHere(m)) return { status: 'idle', label: t(w('marks.invited')) }
   if (m.status === 'revoked') return { status: 'idle', label: t(w('marks.revoked')) }
   if (isAway(m)) return { status: 'blocked', label: t(w('marks.away'), { n: daysAway(m) ?? 0 }) }
 

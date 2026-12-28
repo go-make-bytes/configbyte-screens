@@ -3,6 +3,26 @@
 All notable changes to this package are recorded here. It follows [Keep a Changelog](https://keepachangelog.com/),
 and the package is consumed as a pinned git tag.
 
+## v0.26.0
+
+The host moves its own `uibyte` pin to v0.28.0 and reads back one copy with `npm ls uibyte`. Nothing else must be
+done: a service that declares no name by language is shown as before.
+
+### Added
+
+- **A service's name in the reader's language.** Where a service declares `labels` for itself in the register's list,
+  its group of boxes on a role's or a user type's page, and History, name it in the person's language.
+- **A line under *Starts from*,** while *Empty* is chosen and files are prepared: a company opened empty can take a file
+  only while nobody of it has access.
+
+### Fixed
+
+- A person who has access but has never signed in to the workspace is marked *invited, not signed in here yet*, as an
+  invited one is: in Users, the person's panel, the filter and its count (now *Has not signed in here yet*), a company's
+  administrators and the deployment admins.
+- A sign-in that ended is said on the sign-in page the quiet question comes back to, once. Before, the page came back
+  with no word of it.
+
 ## v0.25.0
 
 The host moves its own `uibyte` pin to v0.27.0 and reads back one copy with `npm ls uibyte`. A host whose

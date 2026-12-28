@@ -695,6 +695,26 @@ describe('a workspace’s opening, its services in their own words', () => {
   })
 })
 
+describe('History › a service’s own word for itself', () => {
+  const events = registerOnly([
+    ev('t2', '2026-10-03T10:02:00Z', 'sub:L', 'tenantEntitled', { service: 'stock', feature: '' }),
+    ev('t1', '2026-10-03T10:01:00Z', 'sub:L', 'roleGranted', { service: 'stock', group: 'stock', level: 'clerk' }, 'm2'),
+  ])
+  const vocabulary = { status: 200, body: { services: [{ key: 'stock', displayName: 'Stock modules', labels: { lv: 'Noliktava' }, permissions: [] }] } }
+
+  it.each([
+    ['lv', 'Noliktava'],
+    ['en', 'Stock modules'],
+  ])('names it where a line names the service (%s)', async (locale, title) => {
+    stub({ ...events, [`${S}/members/config`]: vocabulary })
+    const { wrapper } = await render({ locale })
+    const out = lines(wrapper)
+    expect(out).toHaveLength(2)
+    for (const line of out) expect(line).toContain(title)
+    if (locale === 'lv') expect(out.join(' ')).not.toContain('Stock modules')
+  })
+})
+
 describe('History › contacts on documents', () => {
   const written = registerOnly([
     ev('c3', '2026-10-03T10:03:00Z', 'sub:L', 'contactsChanged', { cleared: false }, 'm1'),

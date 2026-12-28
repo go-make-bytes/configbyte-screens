@@ -7,7 +7,7 @@ import { RouterLink } from 'vue-router'
 import { Button, Chip, ConfirmAsk, SelectField, type SelectOption } from 'uibyte'
 
 import SaidLine from '../../components/SaidLine.vue'
-import { wayOf } from '../../lib/people'
+import { notBeenHere, wayOf } from '../../lib/people'
 import { HISTORY } from '../../routes'
 import { usePeople, type Member } from '../../stores/people'
 import { useAdminSession } from '../../stores/session'
@@ -51,6 +51,7 @@ function stateOf(m: Member): string {
   if (m.status === 'invited') return t(w('marks.invited'))
   if (wayOf(m)?.kind === 'none') return t(w('way.noneShort'))
   if (m.status === 'revoked') return t(w('marks.revoked'))
+  if (notBeenHere(m)) return t(w('marks.invited'))
   if (m.arrival) return t(w('state.arrival'))
 
   return t(w('state.active'))

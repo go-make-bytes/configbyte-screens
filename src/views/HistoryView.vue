@@ -11,7 +11,7 @@ import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { DayList, PageHeader, StateBlock, type DayGroup, type DayLine } from 'uibyte'
 
-import { labelOf, permissionName } from '../lib/boxes'
+import { labelOf, permissionName, serviceTitle } from '../lib/boxes'
 import {
   merge,
   namesFromLines,
@@ -160,6 +160,12 @@ const boxWords = computed(() => {
 /** A host's word for a key a line carries: only a word the host gave, never something every object has. */
 const ownWord = (words: Record<string, string> | undefined, key: string): string =>
   words && Object.prototype.hasOwnProperty.call(words, key) && typeof words[key] === 'string' ? words[key]! : ''
+/** A service as the register's vocabulary names it in the reader's language; empty for one it does not hold. */
+function declaredName(key: string): string {
+  const service = people.services.find((s) => s.key === key)
+
+  return service ? serviceTitle(service, locale.value) : ''
+}
 /** A member by the name a reader knows it by: a service in the host's words where it gives some, else as the register holds it. */
 function memberName(m: { subjectKey: string; displayName: string; kind?: string }): string {
   const word = m.kind === 'service' ? ownWord(options.history?.services, m.subjectKey) : ''
@@ -185,14 +191,14 @@ const names: Names = {
     const given = options.history?.entitlements
     const word = (feature && ownWord(given, `${service}/${feature}`)) || ownWord(given, service)
 
-    return word ? t(word) : (people.services.find((s) => s.key === service)?.displayName ?? '')
+    return word ? t(word) : declaredName(service)
   },
   service: (key) => {
     if (!key) return ''
     if (key === options.register) return lexicon.value.titles[key] ?? ''
     const word = ownWord(options.history?.services, key)
 
-    return word ? t(word) : (people.services.find((s) => s.key === key)?.displayName ?? '')
+    return word ? t(word) : declaredName(key)
   },
   grant: (group, level) => {
     const word = ownWord(options.history?.grants, `${group}/${level}`)

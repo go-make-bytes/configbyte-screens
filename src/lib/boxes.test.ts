@@ -5,10 +5,28 @@
 // names share a beginning are never taken for one another.
 import { describe, expect, it } from 'vitest'
 
-import { familyOf, wholeSet } from './boxes'
+import { familyOf, serviceTitle, wholeSet } from './boxes'
 
 const FAMILY = 'orders/order:viewField'
 const families = new Set([FAMILY])
+
+describe('a service’s title', () => {
+  const service = (over: Record<string, unknown>) => ({ key: 'planning', displayName: 'Planning', permissions: [], ...over })
+
+  it.each([
+    ['its word in the language', 'lv-LV', { 'lv-LV': 'Plānošana (LV)', lv: 'Plānošana' }, 'Plānošana (LV)'],
+    ['else its word in the primary language', 'lv-LV', { lv: 'Plānošana' }, 'Plānošana'],
+    ['else its name', 'en', { lv: 'Plānošana' }, 'Planning'],
+    ['its name when it has no labels', 'lv', undefined, 'Planning'],
+    ['its name when the labels are null', 'lv', null, 'Planning'],
+  ])('is %s', (_case, lang, labels, title) => {
+    expect(serviceTitle(service({ labels }), lang)).toBe(title)
+  })
+
+  it('is its key when it has neither a word nor a name', () => {
+    expect(serviceTitle(service({ displayName: '' }), 'lv')).toBe('planning')
+  })
+})
 
 describe('a field box named by a number', () => {
   it('belongs to its family, as one named by a word does', () => {

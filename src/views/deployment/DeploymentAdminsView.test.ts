@@ -154,7 +154,7 @@ describe('Deployment admins › the page', () => {
     expect(norm(list[0]!.text())).toContain('from the deployment’s settings · yesterday')
     expect(norm(list[1]!.text())).toMatch(/on this screen · \d{1,2} \p{L}+/u)
     expect(norm(list[2]!.text())).toContain('on this screen · today')
-    expect(norm(list[2]!.text())).toContain('invited, not signed in yet')
+    expect(norm(list[2]!.text())).toContain('invited, not signed in here yet')
   })
 
   it('says the page was not shown, because showing it could not be recorded, with Try again and no name', async () => {
@@ -174,6 +174,25 @@ describe('Deployment admins › the page', () => {
     const { wrapper } = await render()
     expect(wrapper.get('[data-state="failed"]').text()).toContain('The deployment admins could not be read')
     expect(wrapper.find('[data-list="deployment-admins"]').exists()).toBe(false)
+  })
+})
+
+describe('Deployment admins › a person who has not been here yet', () => {
+  const only = (rows: unknown[]) => ({ [`GET ${AREA}/admins`]: { status: 200, body: { admins: rows } } })
+
+  it('marks the invited one and the one with access who never signed in here, and no other standing', async () => {
+    const [anna, marta, toms] = admins()
+    stub(only([anna!, { ...marta!, lastSignedInOn: null }, toms!, { ...toms!, userId: 'u4', status: 'revoked' }]))
+    const { wrapper } = await render()
+    expect(rows(wrapper).map((r) => norm(r.text()).includes('invited, not signed in here yet'))).toEqual([false, true, true, false])
+  })
+
+  it('still counts the only one who has access as such when they have no last sign-in', async () => {
+    const [anna, , toms] = admins()
+    stub(only([{ ...anna!, lastSignedInOn: null }, toms!]))
+    const { wrapper } = await render()
+    expect(off(wrapper, 'u1')).toBe(true)
+    expect(wrapper.find('[data-admin="u1"] [data-note="last-admin"]').exists()).toBe(true)
   })
 })
 

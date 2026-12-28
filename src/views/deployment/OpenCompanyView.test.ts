@@ -167,6 +167,34 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
+describe('Open a company › opened empty while files are prepared', () => {
+  const EN =
+    'If the company is to start from a file, choose it here. Opened empty, it can take one only while nobody of it has access, and a person who already uses this deployment may have access at once.'
+  const LV =
+    'Ja uzņēmumam jāsākas no faila, izvēlieties to šeit. Tukšam uzņēmumam failu var piemērot tikai, kamēr nevienam no tā vēl nav piekļuves, un cilvēkam, kas šo izvietojumu jau lieto, tā var būt uzreiz.'
+  const line = (wrapper: W) => wrapper.find('[data-note="empty-closes-file"]')
+
+  it.each([
+    ['en', EN],
+    ['lv', LV],
+  ])('says under Starts from what Empty costs (%s), and takes it away once a file is chosen', async (locale, words) => {
+    stub()
+    const { wrapper } = await render(locale)
+    expect(line(wrapper).exists()).toBe(true)
+    expect(line(wrapper).text()).toBe(words)
+    await wrapper.get('#open-starts-from').setValue('office-work')
+    expect(line(wrapper).exists()).toBe(false)
+    await wrapper.get('#open-starts-from').setValue('')
+    expect(line(wrapper).exists()).toBe(true)
+  })
+
+  it('says nothing of it when no file is prepared', async () => {
+    stub({ [`GET ${AREA}/configurations`]: { status: 200, body: { configurations: [] } } })
+    const { wrapper } = await render()
+    expect(line(wrapper).exists()).toBe(false)
+  })
+})
+
 describe('Open a company › the form as it opens', () => {
   it('reads the products and the files’ names once, and draws the fields in order, the name first and focused', async () => {
     stub()
@@ -340,7 +368,7 @@ describe('Open a company › what each answer becomes', () => {
     expect(wrapper.get('[data-band="opened"]').text()).toContain('The administrator is invited.')
     await wrapper.get('[data-act="show-administrators"]').trigger('click')
     await settle(wrapper)
-    expect(norm(wrapper.get('[data-administrator="u1"]').text())).toContain('invited, not signed in yet')
+    expect(norm(wrapper.get('[data-administrator="u1"]').text())).toContain('invited, not signed in here yet')
   })
 
   it('draws the screens’ own words for a part its owner refused, and never the owner’s title or detail, on the opening’s outcome', async () => {

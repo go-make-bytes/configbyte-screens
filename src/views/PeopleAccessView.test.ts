@@ -439,7 +439,7 @@ describe('People & access › Users', () => {
     expect(rows[1]).toContain('Anna Bērziņa')
     expect(rows[1]).toContain('3 days ago')
     expect(rows[2]).toContain('Ilze Invited')
-    expect(rows[2]).toContain('invited, not signed in yet')
+    expect(rows[2]).toContain('invited, not signed in here yet')
     expect(rows[3]).toContain('Jānis New')
     expect(rows[3]).toContain('yesterday')
     // The user type in force is the chart position's while the person sits in one.
@@ -492,7 +492,7 @@ describe('People & access › Users', () => {
     for (const withLost of [false, true]) {
       await wrapper.get('input[data-filter="lost"]').setValue(withLost)
       await settle(wrapper)
-      for (const label of ['Everyone', 'Administrators', 'Nothing across the workspace', 'Has not signed in yet', 'Not signed in for 30 days']) {
+      for (const label of ['Everyone', 'Administrators', 'Nothing across the workspace', 'Has not signed in here yet', 'Not signed in for 30 days']) {
         const [count, rows] = await shown(label)
         expect(count, `${label} (lost access shown: ${withLost})`).toBe(rows)
       }
@@ -500,11 +500,11 @@ describe('People & access › Users', () => {
     // Spelled out for the fixture: everyone, administrators, nothing, not signed in, away.
     await wrapper.get('input[data-filter="lost"]').setValue(false)
     await settle(wrapper)
-    expect(['Everyone', 'Administrators', 'Nothing across the workspace', 'Has not signed in yet', 'Not signed in for 30 days'].map((l) => norm(chip(wrapper, l).text()))).toEqual([
+    expect(['Everyone', 'Administrators', 'Nothing across the workspace', 'Has not signed in here yet', 'Not signed in for 30 days'].map((l) => norm(chip(wrapper, l).text()))).toEqual([
       'Everyone 5',
       'Administrators 1',
       'Nothing across the workspace 1',
-      'Has not signed in yet 1',
+      'Has not signed in here yet 1',
       'Not signed in for 30 days 1',
     ])
   })
@@ -1500,7 +1500,7 @@ describe('People & access › how people sign in, and what is noted about them',
     expect(shownIn(wrapper)).toBe('•'.repeat(12))
     expect(wrapper.find('[data-act="reveal-code"]').exists()).toBe(false)
     expect(block.text()).not.toContain('Showing it is recorded by the access audit service.')
-    expect(wrapper.get('[data-panel]').text()).toContain('invited, not signed in yet')
+    expect(wrapper.get('[data-panel]').text()).toContain('invited, not signed in here yet')
     expect(norm(rowOf(wrapper, 'Ivo Invited').text())).toContain(`personal code · LV ${'•'.repeat(12)}`)
     expect(writes()).toEqual([])
   })
@@ -1842,7 +1842,7 @@ describe('People & access › how people sign in, and what is noted about them',
     await button(s.wrapper, 'Invite').trigger('click')
     await settle(s.wrapper)
     expect(writes()).toEqual([{ method: 'POST', url: `${T}/people`, body: { displayName: 'Ilmārs Tests', identityCode: shownCode, country: 'LV' } }])
-    expect(s.wrapper.get('[data-said="said"]').text()).toBe('Invited. Ilmārs Tests’s row says invited, not signed in yet until their first card sign-in.')
+    expect(s.wrapper.get('[data-said="said"]').text()).toBe('Invited. Ilmārs Tests’s row says invited, not signed in here yet until their first sign-in here.')
     expect(s.wrapper.find('[data-block="invite"]').exists()).toBe(false)
     expect(reads('/access')).toBe(2)
     const store = usePeople(s.pinia)
@@ -1905,7 +1905,7 @@ describe('People & access › how people sign in, and what is noted about them',
     expect(s.wrapper.get('[data-block="note"]').text()).toContain('Piezīme')
     expect(s.wrapper.get('[data-act="save-note"]').text()).toBe('Saglabāt piezīmi')
     await go(s, '/people/users/i1')
-    expect(s.wrapper.get('[data-panel]').text()).toContain('uzaicināts, vēl nav pieslēdzies')
+    expect(s.wrapper.get('[data-panel]').text()).toContain('uzaicināts, šeit vēl nav pieslēdzies')
     await go(s, '/people/users/n1')
     expect(s.wrapper.get('[data-block="way"]').text()).toContain('Aiz šīs personas nav pieslēgšanās')
     await go(s, '/people')
@@ -1918,6 +1918,75 @@ describe('People & access › how people sign in, and what is noted about them',
     expect(s.wrapper.get('[data-block="invite"]').text()).toContain('Vārds un personas kods ar valsti.')
     expect(s.wrapper.get('[data-block="invite"] select').findAll('option').map((o) => o.text())).toEqual(['LV · Latvija', 'EE · Igaunija', 'LT · Lietuva'])
     expect(s.wrapper.text()).not.toContain('configbyte.')
+  })
+})
+
+describe('People & access › a person who has not been here yet', () => {
+  const rows = () => [
+    member({ id: 'n1', subjectKey: 'sub:A', displayName: 'Anna Admin', administrator: true, lastSignedInOn: dayAgo(0) }),
+    member({ id: 'n2', subjectKey: 'sub:I', displayName: 'Ilze Invited', status: 'invited' }),
+    member({ id: 'n3', subjectKey: 'sub:K', displayName: 'Kārlis Known', status: 'active' }),
+    member({ id: 'n4', subjectKey: 'sub:T', displayName: 'Toms Gone', status: 'revoked' }),
+    member({ id: 'n5', subjectKey: 'sub:P', displayName: 'Pēteris Without', signIn: { signsIn: false } }),
+  ]
+  const mark = 'invited, not signed in here yet'
+
+  it('marks the invited one and the one with access who never signed in here, and nobody else', async () => {
+    stub(undefined, rows())
+    const { wrapper } = await render()
+    await wrapper.get('input[data-filter="lost"]').setValue(true)
+    await settle(wrapper)
+    expect(rowOf(wrapper, 'Ilze Invited').text()).toContain(mark)
+    expect(rowOf(wrapper, 'Kārlis Known').text()).toContain(mark)
+    expect(rowOf(wrapper, 'Anna Admin').text()).not.toContain(mark)
+    expect(rowOf(wrapper, 'Anna Admin').text()).toContain('today')
+    expect(rowOf(wrapper, 'Toms Gone').text()).toContain('no access any more')
+    expect(rowOf(wrapper, 'Toms Gone').text()).not.toContain(mark)
+  })
+
+  it('counts and shows exactly those rows under its filter', async () => {
+    stub(undefined, rows().slice(0, 4))
+    const { wrapper } = await render()
+    await wrapper.get('input[data-filter="lost"]').setValue(true)
+    await settle(wrapper)
+    const label = 'Has not signed in here yet'
+    expect(norm(chip(wrapper, label).text())).toBe(`${label} 2`)
+    await chip(wrapper, label).trigger('click')
+    await settle(wrapper)
+    expect(people(wrapper).map((r) => r.get('b').text())).toEqual(['Ilze Invited', 'Kārlis Known'])
+  })
+
+  it.each([
+    ['n2', mark],
+    ['n3', mark],
+    ['n5', 'no sign-in behind them'],
+  ])('says in the panel of %s where they stand', async (id, words) => {
+    stub(undefined, rows())
+    const { wrapper } = await render({ url: `/people/users/${id}` })
+    expect(norm(wrapper.get('[data-panel] h3 + p').text())).toBe(words)
+  })
+
+  it('says the mark and the filter in Latvian', async () => {
+    stub(undefined, rows())
+    const { wrapper } = await render({ locale: 'lv' })
+    expect(wrapper.text()).toContain('uzaicināts, šeit vēl nav pieslēdzies')
+    expect(wrapper.text()).toContain('Šeit vēl nav pieslēdzies')
+  })
+})
+
+describe('People & access › a service’s own word for its group of boxes', () => {
+  const labelled = {
+    ...vocabulary,
+    services: vocabulary.services.map((s) => (s.key === 'stock' ? { ...s, labels: { lv: 'Noliktava' } } : s)),
+  }
+
+  it.each([
+    ['lv', 'Noliktava'],
+    ['en', 'Stock service'],
+  ])('heads the group on a role’s page (%s)', async (locale, title) => {
+    stub({ [`GET ${R}/config`]: { status: 200, body: labelled } })
+    const { wrapper } = await render({ url: '/people/roles/r1', locale })
+    expect(wrapper.findAll('details > summary > span').map((s) => s.text())).toContain(title)
   })
 })
 

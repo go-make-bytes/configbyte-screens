@@ -346,7 +346,7 @@
           "everyone": "Visi",
           "administrators": "Administratori",
           "nothing": "Visā darbvietā nekas nav piešķirts",
-          "invited": "Vēl nav pieslēdzies",
+          "invited": "Šeit vēl nav pieslēdzies",
           "away": "Nav pieslēdzies 30 dienas"
         },
         "filters": {
@@ -381,7 +381,7 @@
           "last": "Pēdējoreiz pieslēdzies"
         },
         "marks": {
-          "invited": "uzaicināts, vēl nav pieslēdzies",
+          "invited": "uzaicināts, šeit vēl nav pieslēdzies",
           "revoked": "vairs nav piekļuves",
           "away": "nav pieslēdzies {n} dienas"
         },
@@ -572,7 +572,7 @@
         "corporateLogin": "Saglabāts: no šī brīža to saņem cilvēki, kas ienāk ar uzņēmuma pieteikšanos.",
         "noteSaved": "Piezīme saglabāta.",
         "contactsSaved": "Kontakti saglabāti.",
-        "invited": "Uzaicinājums nosūtīts: {name}. Rindā rakstīts: uzaicināts, vēl nav pieslēdzies, līdz pirmajai pieslēgšanās reizei ar karti.",
+        "invited": "Uzaicinājums nosūtīts: {name}. Rindā rakstīts: uzaicināts, šeit vēl nav pieslēdzies, līdz pirmajai pieslēgšanās reizei.",
         "assistantAdded": "Pievienots asistents «{name}» ar lomu «{role}»: {person}. {first} tam pievieno savu MI lietotni, pierakstoties lietotnē.",
         "assistantAddedFirst": "Pievienots asistents «{name}» ar lomu «{role}»: {person}. Šī loma šai darbvietai tagad ir (sadaļā Lomas). {first} tam pievieno savu MI lietotni, pierakstoties lietotnē.",
         "assistantAddedNoRole": "Pievienots asistents «{name}» bez lomas: {person}. Šai darbvietai ir pašai sava loma ar šādu nosaukumu. Piešķiriet tam lomu zemāk.",
@@ -1069,6 +1069,7 @@
         "startsFromHint": "tā pirmā konfigurācija",
         "empty": "Tukšs",
         "filesHint": "Faili, ko šim izvietojumam glabā tas, kas to uztur. Tukšs uzņēmumu sāk bez nekā iestatīta.",
+        "emptyClosesFile": "Ja uzņēmumam jāsākas no faila, izvēlieties to šeit. Tukšam uzņēmumam failu var piemērot tikai, kamēr nevienam no tā vēl nav piekļuves, un cilvēkam, kas šo izvietojumu jau lieto, tā var būt uzreiz.",
         "noFilesHint": "Šim izvietojumam nav sagatavota neviena sākuma konfigurācija, tāpēc uzņēmums sākas bez nekā iestatīta. Tās glabā tas, kas uztur izvietojumu, kā failus mapē, ko lasa administrēšanas serviss.",
         "administrator": "Pirmais administrators",
         "administratorHint": "vārds un personas kods ar valsti",
