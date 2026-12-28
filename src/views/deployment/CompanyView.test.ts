@@ -408,6 +408,20 @@ describe('A company › the products', () => {
   })
 })
 
+describe('A company › an administrator who has not been here yet', () => {
+  const row = (userId: string, status: string, lastSignedInOn: string | null) => ({ userId, displayName: userId, status, lastSignedInOn })
+
+  it('marks the invited one and the one with access who never signed in here, and no other standing', async () => {
+    const administrators = [row('invited', 'invited', null), row('known', 'active', null), row('been', 'active', day(0)), row('gone', 'revoked', null), row('held', 'suspended', null)]
+    stub({ [`GET ${C}/administrators`]: { status: 200, body: { administrators } } })
+    const { wrapper } = await render()
+    await show(wrapper)
+    const said = wrapper.findAll('[data-list="administrators"] > li').map((r) => norm(r.text()).includes('invited, not signed in here yet'))
+    expect(said).toEqual([true, true, false, false, false])
+    expect(norm(wrapper.get('[data-administrator="been"]').text())).toContain('last signed in today')
+  })
+})
+
 describe('A company › its administrators', () => {
   it('says how many there are without reading any person, with the press and the line that showing is recorded', async () => {
     stub()
@@ -426,7 +440,7 @@ describe('A company › its administrators', () => {
     const list = wrapper.findAll('[data-list="administrators"] > li')
     expect(list.map((r) => r.find('b').text())).toEqual(['Ilze Bērziņa', 'Jānis Krūmiņš'])
     expect(norm(list[0]!.text())).toContain('last signed in today')
-    expect(norm(list[1]!.text())).toContain('invited, not signed in yet')
+    expect(norm(list[1]!.text())).toContain('invited, not signed in here yet')
     expect(wrapper.find('[data-block="administrators"] [data-note="recorded"]').exists()).toBe(true)
   })
 

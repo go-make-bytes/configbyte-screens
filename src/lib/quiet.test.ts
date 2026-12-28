@@ -145,6 +145,56 @@ describe('the kept address', () => {
   })
 })
 
+describe('the sign-in that ended', () => {
+  const stored = () => window.sessionStorage.getItem('test.quiet.ended')
+
+  it('is kept from the moment the ask for it leaves, and taken once', () => {
+    expect(quiet.claim('ended')).toBe(true)
+    expect(stored()).not.toBeNull()
+    expect(quiet.takeEnded()).toBe(true)
+    expect(quiet.takeEnded()).toBe(false)
+  })
+
+  it('is not kept by the other asks', () => {
+    expect(quiet.claim('opened')).toBe(true)
+    expect(quiet.takeEnded()).toBe(false)
+    later()
+    expect(quiet.claim('returned')).toBe(true)
+    expect(quiet.takeEnded()).toBe(false)
+  })
+
+  it('is not kept by an ask the ten seconds between two refuse', () => {
+    expect(quiet.claim('returned')).toBe(true)
+    window.sessionStorage.removeItem('test.quiet.asked')
+    vi.advanceTimersByTime(QUIET_WAIT_MS - 1)
+    expect(quiet.claim('ended')).toBe(false)
+    expect(stored()).toBeNull()
+  })
+
+  it.each(['signedIn', 'signedOut'] as const)('is dropped by %s', (by) => {
+    quiet.claim('ended')
+    if (by === 'signedIn') quiet.signedIn('sub:1')
+    else quiet.signedOut()
+    expect(quiet.takeEnded()).toBe(false)
+  })
+
+  it('outlives the answer that nobody is signed in', () => {
+    quiet.claim('ended')
+    quiet.refused()
+    expect(quiet.takeEnded()).toBe(true)
+  })
+
+  it('is nothing where session storage is refused, and no ask is made', () => {
+    for (const method of ['setItem', 'getItem'] as const) {
+      vi.spyOn(Storage.prototype, method).mockImplementation(() => {
+        throw new DOMException('denied', 'SecurityError')
+      })
+    }
+    expect(quiet.claim('ended')).toBe(false)
+    expect(quiet.takeEnded()).toBe(false)
+  })
+})
+
 describe('any address', () => {
   it.each(['//', '//?error=signin_required', '///', '/\\\\', '//evil.test/x?error=a', 'http://[', '/?%'])('is read without throwing, and stays on this site: %s', (address) => {
     const read = withoutMarker(address)

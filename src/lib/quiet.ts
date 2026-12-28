@@ -118,8 +118,10 @@ export function quietSignIn(app: string) {
      * Whether to ask now; a yes is recorded as the ask made. Never in a frame, never after this
      * tab signed out, never while the address says how a sign-in went wrong, never twice within
      * the wait, and an ask that did not sign anybody in is repeated only on coming back to the tab.
+     * `ended` says that the page it comes back to has to say that the sign-in ended: the ask was
+     * made because it did, or the page that asks is saying it.
      */
-    claim(when: QuietWhen): boolean {
+    claim(when: QuietWhen, ended = when === 'ended'): boolean {
       if (framed()) return false
       const marker = new URLSearchParams(window.location.search).get('error')
       if (marker && marker !== QUIET_MARKER) return false
@@ -132,6 +134,8 @@ export function quietSignIn(app: string) {
         if (now >= last && now - last < QUIET_WAIT_MS) return false
         s.setItem(key('at'), String(now))
         s.setItem(key('asked'), '1')
+        // The ask replaces the page, so what is to be said is kept for the page it comes back to.
+        if (ended) s.setItem(key('ended'), '1')
 
         return true
       }, false)
@@ -147,7 +151,21 @@ export function quietSignIn(app: string) {
       attempt((s) => {
         s.setItem(key('out'), '1')
         s.removeItem(key('return'))
+        s.removeItem(key('ended'))
       }, undefined)
+    },
+
+    /**
+     * Whether an ask was made because the sign-in had ended, answered once: the reason is
+     * dropped with the reading. A caller that only wants it gone reads it and looks no further.
+     */
+    takeEnded(): boolean {
+      return attempt((s) => {
+        const kept = s.getItem(key('ended')) !== null
+        s.removeItem(key('ended'))
+
+        return kept
+      }, false)
     },
 
     /** Keep the address to open after the sign-in. The start page never replaces one already kept. */
@@ -171,7 +189,7 @@ export function quietSignIn(app: string) {
         const kept = s.getItem(key('return'))
         const before = s.getItem(key('who'))
         const now = print(subject)
-        for (const name of ['return', 'asked', 'out']) s.removeItem(key(name))
+        for (const name of ['return', 'asked', 'out', 'ended']) s.removeItem(key(name))
         s.setItem(key('who'), now)
 
         return before && before !== now ? null : kept

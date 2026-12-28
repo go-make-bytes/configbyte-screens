@@ -346,7 +346,7 @@
           "everyone": "Everyone",
           "administrators": "Administrators",
           "nothing": "Nothing across the workspace",
-          "invited": "Has not signed in yet",
+          "invited": "Has not signed in here yet",
           "away": "Not signed in for 30 days"
         },
         "filters": {
@@ -381,7 +381,7 @@
           "last": "Last signed in"
         },
         "marks": {
-          "invited": "invited, not signed in yet",
+          "invited": "invited, not signed in here yet",
           "revoked": "no access any more",
           "away": "{n} days away"
         },
@@ -572,7 +572,7 @@
         "corporateLogin": "Saved: people arriving through the corporate login get this from now on.",
         "noteSaved": "The note was saved.",
         "contactsSaved": "The contacts were saved.",
-        "invited": "Invited. {name}’s row says invited, not signed in yet until their first card sign-in.",
+        "invited": "Invited. {name}’s row says invited, not signed in here yet until their first sign-in here.",
         "assistantAdded": "{name} was added for {person}, with the role «{role}». {first} connects their AI app to it by signing in at the app.",
         "assistantAddedFirst": "{name} was added for {person}, with the role «{role}», which this workspace now has (on Roles). {first} connects their AI app to it by signing in at the app.",
         "assistantAddedNoRole": "{name} was added for {person}, with no role: this workspace keeps a role of its own by that name. Give it a role below.",
@@ -1069,6 +1069,7 @@
         "startsFromHint": "its first configuration",
         "empty": "Empty",
         "filesHint": "The files whoever runs this deployment keeps for it. Empty starts the company with nothing set up.",
+        "emptyClosesFile": "If the company is to start from a file, choose it here. Opened empty, it can take one only while nobody of it has access, and a person who already uses this deployment may have access at once.",
         "noFilesHint": "No starting configuration is prepared for this deployment, so the company starts with nothing set up. Whoever runs it keeps them as files in a folder the admin service reads.",
         "administrator": "First administrator",
         "administratorHint": "a name, and a personal code with its country",

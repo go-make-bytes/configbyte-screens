@@ -14,6 +14,7 @@ import { RouterLink, useRoute } from 'vue-router'
 import { ActLine, Button, Chip, ConfirmAsk, PageHeader, SelectField, StateBlock, type SelectOption } from 'uibyte'
 
 import { ticksOf } from '../../lib/deployment'
+import { notBeenHere } from '../../lib/people'
 import { DEPLOYMENT_COMPANIES } from '../../routes'
 import { useDeployment, type Landed } from '../../stores/deployment'
 import { useLast } from '../people/useLast'
@@ -248,7 +249,7 @@ function apply() {
               <div class="grid items-baseline gap-x-3 gap-y-1 @min-[560px]:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_auto]">
                 <b class="font-semibold"><bdi>{{ a.displayName }}</bdi></b>
                 <span class="text-[13px] text-muted-strong">
-                  <template v-if="a.status === 'invited'">{{ t('configbyte.people.users.marks.invited') }}</template>
+                  <template v-if="notBeenHere(a)">{{ t('configbyte.people.users.marks.invited') }}</template>
                   <template v-else>{{ t(w('administrators.last'), { when: lastSignedIn({ lastSignedInOn: a.lastSignedInOn }) }) }}</template>
                 </span>
                 <span>

@@ -9,6 +9,7 @@ import { RouterLink } from 'vue-router'
 import { ActLine, Button, ConfirmAsk, PageHeader, StateBlock } from 'uibyte'
 
 import type { DeploymentAdmin } from '../../lib/deployment'
+import { notBeenHere } from '../../lib/people'
 import { DEPLOYMENT_COMPANIES } from '../../routes'
 import { useDeployment } from '../../stores/deployment'
 import { useAdminSession } from '../../stores/session'
@@ -130,7 +131,7 @@ const addedWords = (a: DeploymentAdmin) =>
                 <b class="font-semibold"><bdi>{{ a.displayName }}</bdi></b>
               </span>
               <span class="text-[13px] text-muted-strong">
-                <template v-if="a.status === 'invited'">{{ t('configbyte.people.users.marks.invited') }}</template>
+                <template v-if="notBeenHere(a)">{{ t('configbyte.people.users.marks.invited') }}</template>
                 <template v-else>{{ t('configbyte.deployment.company.administrators.last', { when: lastSignedIn({ lastSignedInOn: a.lastSignedInOn }) }) }}</template>
               </span>
               <span class="text-[13px] text-muted-strong">{{ addedWords(a) }}</span>

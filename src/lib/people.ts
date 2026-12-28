@@ -90,6 +90,15 @@ export function isAway(m: Member, now?: Date): boolean {
   return m.status === 'active' && n !== null && n >= AWAY_DAYS
 }
 
+/**
+ * Whether the person has not been in this company yet: invited, or given access and never signed in
+ * to it. Someone the deployment already knows from elsewhere has access before their first sign-in
+ * here, so the invitation's status alone does not say it.
+ */
+export function notBeenHere(m: { status: string; lastSignedInOn: string | null }): boolean {
+  return m.status === 'invited' || (m.status === 'active' && !m.lastSignedInOn)
+}
+
 /** Whether a person belongs to a count. Someone who lost access belongs to *Everyone* alone. */
 export function belongs(show: Show, m: Member, now?: Date): boolean {
   switch (show) {
@@ -100,7 +109,7 @@ export function belongs(show: Show, m: Member, now?: Date): boolean {
     case 'nothing':
       return m.arrival && m.status === 'active'
     case 'invited':
-      return m.status === 'invited'
+      return notBeenHere(m)
     case 'away':
       return isAway(m, now)
   }

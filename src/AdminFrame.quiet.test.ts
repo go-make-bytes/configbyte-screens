@@ -293,6 +293,113 @@ describe('the sign-in that ends, and signing out', () => {
   })
 })
 
+describe('a sign-in that ended, said on the return from the quiet ask', () => {
+  const said = (wrapper: VueWrapper) => wrapper.find('[data-said]')
+  const kept = () => window.sessionStorage.getItem('configbyte.quiet.ended')
+  /** Signed in, the sign-in ends, and the quiet ask leaves the page. */
+  async function ends() {
+    edge.me = identity()
+    await load('/history')
+    await endSignIn()
+    expect(asks()).toHaveLength(1)
+  }
+
+  it('is said on the sign-in page the refused ask comes back to, once, and not after a reload', async () => {
+    await ends()
+
+    const back = await load('/?error=signin_required')
+    expect(said(back.wrapper).exists()).toBe(true)
+    expect(said(back.wrapper).attributes('data-said')).toBe('ended')
+    expect(back.wrapper.text()).toContain('Your sign-in has ended. Sign in again.')
+    expect(kept()).toBeNull()
+
+    expect(said((await load('/')).wrapper).exists()).toBe(false)
+  })
+
+  it('is still said after the tab was left and come back to, which asks again', async () => {
+    await ends()
+    await load('/?error=signin_required')
+    later()
+    await comeBack()
+    expect(asks()).toHaveLength(2)
+
+    const again = await load('/?error=signin_required')
+    expect(said(again.wrapper).attributes('data-said')).toBe('ended')
+  })
+
+  it('is not said after the same leaving and coming back where no sign-in had ended', async () => {
+    await load()
+    await load('/?error=signin_required')
+    later()
+    await comeBack()
+
+    const again = await load('/?error=signin_required')
+    expect(signInShown(again.wrapper)).toBe(true)
+    expect(said(again.wrapper).exists()).toBe(false)
+  })
+
+  it('is not said at a first visit', async () => {
+    await load()
+    const { wrapper } = await load('/?error=signin_required')
+    expect(signInShown(wrapper)).toBe(true)
+    expect(said(wrapper).exists()).toBe(false)
+  })
+
+  it('is not said after signing out', async () => {
+    edge.me = identity()
+    const { session } = await load()
+    await session.logout()
+    edge.me = null
+    const { wrapper } = await load('/?error=signin_required')
+    expect(signInShown(wrapper)).toBe(true)
+    expect(said(wrapper).exists()).toBe(false)
+  })
+
+  it('is not said, and the page is the one that was open, when the ask signs the person in', async () => {
+    await ends()
+    edge.me = identity()
+
+    const back = await load('/')
+    expect(back.router.currentRoute.value.path).toBe('/history')
+    expect(back.session.message).toBe('')
+    expect(kept()).toBeNull()
+  })
+
+  it('gives way to what another marker says, and is not said later', async () => {
+    await ends()
+
+    const back = await load('/?error=cancelled')
+    expect(said(back.wrapper).attributes('data-said')).toBe('cancelled')
+    expect(kept()).toBeNull()
+    expect(said((await load('/')).wrapper).exists()).toBe(false)
+  })
+
+  it.each(['network', 'assurance'])('is dropped by the marker %s', async (marker) => {
+    await ends()
+    await load(`/?error=${marker}`)
+    expect(kept()).toBeNull()
+  })
+
+  it('is said once from memory when the quiet start fails, with nothing left to say later', async () => {
+    edge.me = identity()
+    edge.start = 500
+    const { wrapper } = await load()
+    await endSignIn()
+
+    expect(said(wrapper).attributes('data-said')).toBe('ended')
+    expect(kept()).toBeNull()
+    expect(said((await load('/')).wrapper).exists()).toBe(false)
+  })
+
+  it('is dropped by a sign-in the person chooses', async () => {
+    edge.me = identity()
+    const { session } = await load()
+    window.sessionStorage.setItem('configbyte.quiet.ended', '1')
+    await session.start({ key: 'webEid', flow: 'card', name: 'eID' })
+    expect(kept()).toBeNull()
+  })
+})
+
 describe('the address that was opened', () => {
   it('is opened again after a quiet sign-in, once', async () => {
     await load('/history?from=2#line')

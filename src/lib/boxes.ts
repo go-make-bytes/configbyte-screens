@@ -22,6 +22,8 @@ export interface Declared {
 export interface DeclaringService {
   key: string
   displayName: string
+  /** The service's name by language, for those it declares one in. */
+  labels?: Record<string, string> | null
   permissions: Declared[]
 }
 
@@ -48,12 +50,21 @@ export function permissionName(service: string, p: Declared): string {
   return `${service}/${p.feature}:${p.act}`
 }
 
-/** A declared label in the person's language, then its primary language's, then the description. */
-export function labelOf(p: Declared, lang: string): string {
-  const labels = p.labels ?? {}
+/** A label in the language, else in its primary language; undefined when there is neither. */
+function inLanguage(labels: Record<string, string> | null | undefined, lang: string): string | undefined {
   const primary = lang.toLowerCase().split('-')[0] ?? ''
 
-  return labels[lang] ?? labels[primary] ?? p.description
+  return labels?.[lang] ?? labels?.[primary]
+}
+
+/** A declared label in the person's language, then its primary language's, then the description. */
+export function labelOf(p: Declared, lang: string): string {
+  return inLanguage(p.labels, lang) ?? p.description
+}
+
+/** A service's name as a reader is shown it: its label in their language, else its name, else its key. */
+export function serviceTitle(service: DeclaringService, lang: string): string {
+  return inLanguage(service.labels, lang) ?? (service.displayName || service.key)
 }
 
 /** The family a field's box belongs to: everything before its `@`. */
@@ -118,7 +129,7 @@ export function groupBoxes(input: {
       }
       let own = serviceGroups.get(service.key)
       if (!own) {
-        own = { key: `service-${service.key}`, title: service.displayName || service.key, boxes: [] }
+        own = { key: `service-${service.key}`, title: serviceTitle(service, input.lang), boxes: [] }
         serviceGroups.set(service.key, own)
       }
       own.boxes.push(box)

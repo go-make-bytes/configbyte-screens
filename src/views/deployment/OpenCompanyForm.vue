@@ -227,6 +227,10 @@ const row = 'grid items-baseline gap-x-3.5 gap-y-1 @min-[560px]:grid-cols-[170px
             <p class="mt-1 text-[12.5px] text-muted-strong" data-note="files">
               {{ deployment.configurations.length ? t(w('filesHint')) : t(w('noFilesHint')) }}
             </p>
+            <!-- The same line whoever is named: it tells nothing of what the deployment knows of that person. -->
+            <p v-if="!startsFrom && deployment.configurations.length" class="mt-1 text-[12.5px] text-status-blocked-fg" data-note="empty-closes-file">
+              {{ t(w('emptyClosesFile')) }}
+            </p>
           </div>
         </div>
         <div :class="row">

@@ -21,7 +21,7 @@ are called, the lines its Export card lists, and its own admin screens; these sc
 | Nothing to configure | signed in, and no such scope is held | a plain sentence saying so, a link to everyday work, and signing out |
 | Signed out, just now | after *Sign out*, back on the sign-in page | that the person is signed out of this app, and that a company sign-in stays signed in on the computer |
 | Sign-out failed | `POST /logout` gets no answer or a refusal | a sentence saying so; the person stays signed in |
-| Sign-in ended | signed in, and a read is answered `401` (a screen's, the download, or the host's own, which tells the session) | the sign-in page in place of the whole frame, saying *Your sign-in has ended. Sign in again.*, once, however many reads were out |
+| Sign-in ended | signed in, and a read is answered `401` (a screen's, the download, or the host's own, which tells the session) | the sign-in page in place of the whole frame, saying *Your sign-in has ended. Sign in again.*, once, however many reads were out. It is also said on the sign-in page that the quiet ask below comes back to when nobody is signed in |
 | Not answering | `GET /me` gets no answer, `502`, `503` or `504`, or any failure other than not being signed in; or nobody is signed in and `GET /login/ways` fails the same way | a sentence saying nothing was changed, and *Try again*, which asks both again. Someone signed in works on without the ways, missing only the way's name beside their own |
 | Not open from here | the coordinator answers `403 err:configbyte:networkNotAllowed`, or a sign-in comes back with `?error=network` | in the sign-in page's place: a sentence saying the address answers only inside the networks the organisation set, the language menu, no sign-in, and a link to everyday work when the refusal carries its address (`Link: <…>; rel="related"`) |
 | Sign-in not strong enough | a sign-in comes back with `?error=assurance` | in the sign-in page's place: a sentence saying so, every way the deployment offers, and *Back* to the sign-in |
@@ -30,7 +30,9 @@ are called, the lines its Export card lists, and its own admin screens; these sc
 coordinator for a quiet sign-in (`POST /login/start` with `{"quiet": true}`): the authority is asked without showing a
 page, and nothing is drawn meanwhile. Someone already signed in there is signed in here; when nobody is, the
 coordinator comes back with `?error=signin_required`, the marker is taken out of the address and the sign-in page is
-shown with no message. A tab standing on that page asks once more when the person
+shown with no message, except after a sign-in that ended: why the question was asked is kept in the tab's session
+storage until the page it comes back to has said *Your sign-in has ended. Sign in again.*, once. A sign-in, a sign-out,
+a way the person presses or another failure's message drops it. A tab standing on that page asks once more when the person
 comes back to it, a moment later, and not when they have pressed or typed something on the page meanwhile. The rules
 (`src/lib/quiet.ts`): one ask at a time, ten seconds at least between two; never after *Sign out* in this tab until
 somebody signs in again, never while the address carries another marker, never in a frame, never in a sign-in tab, and
@@ -163,7 +165,7 @@ marked on every one of them.
   changed here. Above the list, a band of the people who hold nothing across the workspace yet (no role, no box on
   their user type, no position in the chart): the first five by name, each opening that person, then *+ n more*, which
   turns on the filter for them. The counts are the filters (*Everyone*, *Administrators*, *Nothing across the
-  workspace*, *Has not signed in yet*, *Not signed in for 30 days*), each counting the people it shows, with a filter
+  workspace*, *Has not signed in here yet*, *Not signed in for 30 days*), each counting the people it shows, with a filter
   for user type (the one in force) and one for role, a *Show people who lost access* toggle, *Find a person* (matching
   ignores case and the marks over letters), and *People* or *By access*, which gathers the same people under the
   Administrator checkbox, each role and each user type. The list goes 25 to a page. A person opens beside the list, or
@@ -189,10 +191,13 @@ marked on every one of them.
   changed or were cleared, never what they say.
   **Invite a person**, at the top right of Users, takes a name and a personal code with the country that issued it
   (Latvia, Estonia or Lithuania), the code in the kit's identity-code field; the person's row then reads *invited,
-  not signed in yet* until their first card sign-in.
+  not signed in here yet* until their first sign-in here. The same is said, in the lists of people and of
+  administrators and under the filter, of someone who has access and has never signed in to this workspace: a person
+  the deployment knows from elsewhere gets access without a first sign-in here.
 - **Roles**: a list, each row opening the role's page: what it is for, how many of the boxes it can be given it holds,
   and whether it shipped or was made here. The role's page has its name and what it is for (both are sent), and its
-  boxes in the groups the host names and the rest under their service's own name, each in the words the service
+  boxes in the groups the host names and the rest under their service's own name (in the reader's language where the
+  service declares one, `labels`; History names it the same way), each in the words the service
   declares; a count of the changes not saved yet; **Save**, **Cancel** and, for a role made here, **Delete**
   (a role that came with the workspace is never deleted: a page opened from a list read without that mark that meets
   the register's refusal reads the roles again and says the role is shipped). Setting
@@ -250,7 +255,8 @@ Each list is read once a visit, and an act reads again only the list it changed.
 - **Open a company** is a page of its own: a name (1 to 200 characters after trimming, sent trimmed), the language its
   starting roles are named in (the person's own to begin with), the products (the same guard as on a company's page,
   worked out in the browser), *Starts from* (*Empty*, or one of the files the deployment keeps; with none prepared it
-  says where they come from) and the first administrator by name and personal code. The button is off, and says what it
+  says where they come from; with *Empty* chosen while files are prepared, a line says a company opened empty can
+  take a file only while nobody of it has access) and the first administrator by name and personal code. The button is off, and says what it
   waits for, until a name, a person and a code are given, and then reads *Open «name»*. What was typed lives only in
   the form and the one request: not in a store, not in storage, not in an address. A refused opening keeps the form:
   a name taken is said under *Name*, an unknown or unreadable file and services still starting are bands saying nothing
@@ -331,7 +337,7 @@ Pin a tag, and the same `uibyte` tag the screens are built on:
 
 ```json
 "configbyte-screens": "github:go-make-bytes/configbyte-screens#v0.25.0",
-"uibyte": "github:gmb-lib/uibyte#v0.27.0"
+"uibyte": "github:gmb-lib/uibyte#v0.28.0"
 ```
 
 Move both pins together, then read the result back with `npm ls uibyte`: one copy.
